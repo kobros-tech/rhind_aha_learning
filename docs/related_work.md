@@ -63,3 +63,5 @@ My search was short and targeted, not systematic. It surfaced no prior paper lin
 12. Nadeau, C. & Bengio, Y. (2003). Inference for the generalization error. *Machine Learning* 52, 239–281. Checked against the article text; relevant sections read.
 13. Efron, B., Hastie, T., Johnstone, I. & Tibshirani, R. (2004). *Ann. Stat.* 32, 407–499 (source of the Diabetes data). Checked.
 14. Widrow, B. & Lehr, M. A. (1990). 30 years of adaptive neural networks: perceptron, Madaline, and backpropagation. *Proc. IEEE* 78(9), 1415–1442. Relevant pages read (1424, 1429–1430). https://isl.stanford.edu/~widrow/papers/j199030years.pdf
+15. Censor, Y., Eggermont, P. P. B. & Gordon, D. (1983). Strong underrelaxation in Kaczmarz's method for inconsistent systems. *Numer. Math.* 41, 83–92. Checked; original not read.
+16. Censor, Y. & Zaknoon, M. (2018). Algorithms and convergence results of projection methods for inconsistent feasibility problems: a review. Preprint; §2.3 read. https://optimization-online.org/wp-content/uploads/2018/02/6481.pdf

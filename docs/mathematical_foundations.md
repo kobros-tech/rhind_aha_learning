@@ -76,9 +76,15 @@ We propose d=z. It gives the smallest Euclidean change that fits the sample. Tha
 
 ## 5. Many observations
 - **Consistent system.** Cyclic sweeps with μ=1 converge to the solution nearest θ₀ (Kaczmarz, 1937). If rows are drawn with probability proportional to ‖z_i‖², each step multiplies the expected squared error to that solution by at most 1 − σ²_min/‖Z‖²_F, where σ_min is the smallest nonzero singular value (Strohmer & Vershynin, 2009, for full column rank). Our experiments use random permutations, so this rate does not apply to them directly.
-- **Small steps.** One cyclic sweep equals a gradient step of size μ on ½ Σ_i (y_i − θᵀz_i)²/‖z_i‖², up to terms of order μ². Hence as μ→0 the limit is a norm-weighted least-squares solution, not OLS. This is a sketch, not a full proof. Widrow & Lehr (1990, p. 1430) give the related statement that α-LMS converges in the mean to the least-squares solution for the normalised training set.
-- **Inconsistent (noisy) data.** No θ satisfies every equation, so there is no common fixed point. With μ=1, each step fits the latest sample exactly, noise included, and the iterate keeps moving.
-- **Noise level, idealised.** For isotropic standard Gaussian inputs, p=d+1 parameters and noise variance σ², the steady-state excess MSE is approximately σ² · μ/(2−μ) · p/(p−2). Simulation with p=11 gave 1.218σ², 0.407σ², 0.064σ² for μ=1, 0.5, 0.1 (approximation: 1.222, 0.407, 0.064). Real data violate these assumptions; use this only to form a hypothesis.
+- **Small steps (conditional result).** Assume: (i) a fixed, finite set of equations with every z_i≠0; (ii) the **same cyclic order** in every sweep; (iii) a constant, sufficiently small μ during a run. Put z̃_i = z_i/‖z_i‖ and ỹ_i = y_i/‖z_i‖, stacked as Z̃ and ỹ. Then the end-of-sweep iterates converge to a limit θ*(μ), and
+
+  lim_(μ→0) θ*(μ) = Z̃†ỹ + (I − Z̃†Z̃) θ₀.
+
+  This is Censor, Eggermont & Gordon (1983), Theorem 1, read here as restated by Censor & Zaknoon (2018, Theorem 2.5), applied to the normalised rows.
+
+  **Interpretation.** The order of limits is sweeps first, then μ. The result is the minimiser of Σ_i (y_i − θᵀz_i)²/‖z_i‖² nearest θ₀ (minimum norm if θ₀=0). It agrees with an OLS solution set when all ‖z_i‖ are equal or the system is consistent, and generally not otherwise. It does **not** say that a fixed μ>0 reaches this point (on inconsistent data the iterates still differ within a sweep), nor anything about a fixed number of sweeps. It does not cover orders reshuffled each epoch, as in our experiments, or random sampling. Smaller μ also needs more sweeps.
+
+  Widrow & Lehr (1990, p. 1430) state a related result in a different, stochastic setting: α-LMS converges in the mean to the least-squares solution for the normalised training set.
 - **Correlated features.** Take two consistent equations with unit normals at angle φ, and μ=1. After the first projection, each further projection multiplies the **squared error** by cos²φ (the error norm by |cos φ|). A full sweep is two projections, so it multiplies the error norm by cos²φ and the squared error by cos⁴φ. Per sweep, the norm factor is 0 at 90°, 0.75 at 30° and about 0.9975 at 0.05 rad. Uncentred features and a constant 1 tend to make samples nearly parallel.
 - **A batch cannot be solved by one ratio.** n equations in one α generally have no solution. A criterion such as least squares must be added. Exact line search along −∇L is double false position applied to the (affine) directional derivative: this is Cauchy's steepest descent.
 
