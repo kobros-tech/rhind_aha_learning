@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from rhind_aha import datasets as ds, evaluation as ev  # noqa: E402
 
+TIMING = {"fit_seconds", "tune_seconds"}
 problems = []
 
 
@@ -31,8 +32,9 @@ def load(folder, name):
     return json.loads((folder / name).read_text(), parse_constant=reject)
 
 
-def read_rows(folder):
-    return list(csv.DictReader((folder / "seed_results.csv").open()))
+def read_csv(path):
+    with path.open(newline="") as handle:
+        return list(csv.DictReader(handle))
 
 
 def close(a, b):
@@ -147,22 +149,70 @@ def check_mnist(out, rows, analysis, cfg):
                   f"{name}: interval does not match predictions")
 
 
+def check_complete(summary, configs, analysis, rows):
+    """Reject a package whose planned analysis is missing or incomplete.
+
+    Failures of the proportional negative control are counted, not rejected.
+    """
+    status = summary.get("analysis_status", {})
+    check(set(status) == set(configs),
+          "incomplete analysis: analysis_status does not cover the configured datasets")
+    for name in configs:
+        check(status.get(name) == "complete",
+              f"incomplete analysis: {name} analysis_status is {status.get(name)!r}")
+        result = analysis.get(name, {})
+        planned = result.get("planned_tests", result.get("planned_comparisons", {}))
+        comparisons = [*planned.values(), *result.get("estimate_only", {}).values()]
+        check(result.get("status") == "complete" and len(comparisons) > 0
+              and all(c.get("performed") is True for c in comparisons),
+              f"incomplete analysis: {name} planned comparisons were not all performed")
+        mine = [r for r in rows if r["dataset"] == name]
+        for method in dict.fromkeys(r["method"] for r in mine):
+            failed = sum(r["status"].startswith("failed")
+                         for r in mine if r["method"] == method)
+            reported = summary.get("datasets", {}).get(name, {}).get(method, {})
+            check(reported.get("failures") == failed,
+                  f"{name} {method}: summary does not report {failed} failed runs")
+            if method != "proportional":
+                check(failed == 0,
+                      f"incomplete analysis: {name} {method} has {failed} failed runs")
+
+
 def same(a, b, where):
-    """Recursive comparison of results, ignoring timings."""
+    """Recursive comparison of results. Only the timing fields are ignored."""
     if isinstance(a, dict):
         check(isinstance(b, dict) and a.keys() == b.keys(), f"{where}: keys differ")
         for k in a.keys() & b.keys():
-            if not k.endswith("seconds"):
+            if k not in TIMING:
                 same(a[k], b[k], f"{where}.{k}")
     elif isinstance(a, list):
         check(len(a) == len(b), f"{where}: length differs")
         for i, (x, y) in enumerate(zip(a, b)):
             same(x, y, f"{where}[{i}]")
+    elif type(a) is int and type(b) is int:
+        check(a == b, f"{where}: {a!r} != {b!r}")
     else:
         try:
             check(a == b or close(a, b), f"{where}: {a!r} != {b!r}")
         except (TypeError, ValueError):
             problems.append(f"{where}: {a!r} != {b!r}")
+
+
+def compare_runs(out, other, datasets):
+    """Compare every result file of two packages."""
+    for name in ("seed_results.csv", "metrics.csv"):
+        same(read_csv(out / name), read_csv(other / name), name)
+    for name in ("summary.json", "statistical_analysis.json", "splits.json",
+                 "experiment_config.json"):
+        same(load(out, name), load(other, name), name)
+    if "mnist" in datasets:  # element by element, not only through accuracies
+        name = "mnist_predictions.npz"
+        with np.load(out / name) as a, np.load(other / name) as b:
+            check(set(a.files) == set(b.files), f"{name}: arrays differ in name")
+            for key in set(a.files) & set(b.files):
+                x, y = a[key], b[key]
+                check(x.dtype == y.dtype and np.array_equal(x, y),
+                      f"{name}: array {key} differs")
 
 
 def main():
@@ -178,23 +228,22 @@ def main():
     analysis = load(out, "statistical_analysis.json")
     splits = load(out, "splits.json")
     environment = load(out, "environment.json")
-    rows = read_rows(out)
+    rows = read_csv(out / "seed_results.csv")
     if not summary["smoke"]:
         check_provenance(configs, environment)
     check_rows(rows, configs)
+    check_complete(summary, configs, analysis, rows)
     check_splits(splits, configs)
     if "diabetes" in configs:
         check_diabetes(rows, analysis["diabetes"], splits["diabetes"])
     if "mnist" in configs:
         check_mnist(out, rows, analysis["mnist"], configs["mnist"])
     if args.compare:
-        same(rows, read_rows(args.compare), "seed_results")
-        for name in ("statistical_analysis.json", "splits.json", "experiment_config.json"):
-            same(load(out, name), load(args.compare, name), name)
+        compare_runs(out, args.compare, configs)
 
     for problem in problems[:30]:
         print("FAIL:", problem)
-    print("analysis status:", summary["analysis_status"])
+    print("analysis status:", summary.get("analysis_status"))
     print("verification", "FAILED" if problems else "passed")
     sys.exit(1 if problems else 0)
 
