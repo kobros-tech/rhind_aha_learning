@@ -41,6 +41,11 @@ def _train_nlms(Z, Y, mu, epochs, seed, on_epoch=None):
     return theta, seconds
 
 
+def _at_edge(value, grid) -> bool:
+    """True when a selected hyperparameter is the smallest or largest tried."""
+    return value in (min(grid), max(grid))
+
+
 def _cv_mu(X, y, cfg, seed):
     """Choose mu by k-fold CV inside the training part; scaling refit per fold."""
     folds = np.array_split(np.random.default_rng(seed).permutation(len(y)), cfg["folds"])
@@ -69,9 +74,14 @@ def run_diabetes(cfg: dict, X: np.ndarray, y: np.ndarray):
             row = {"dataset": "diabetes", "method": method, "seed": seed, "mu": mu,
                    "fit_seconds": seconds, "tune_seconds": tune, "status": status}
             if theta is not None:
-                row.update({f"test_{k}": v for k, v in
-                            ev.regression_metrics(yte, Zte @ theta).items()})
-                row["train_mse"] = float(np.mean((Ztr @ theta - ytr) ** 2))
+                with np.errstate(over="ignore", invalid="ignore"):
+                    metrics = ev.regression_metrics(yte, Zte @ theta)
+                    train_mse = float(np.mean((Ztr @ theta - ytr) ** 2))
+                if np.isfinite([metrics["mse"], train_mse]).all():
+                    row.update({f"test_{k}": v for k, v in metrics.items()})
+                    row["train_mse"] = train_mse
+                else:
+                    row["status"] = "failed: non-finite predictions"
             rows.append(row)
 
         def curve(method):
@@ -97,6 +107,7 @@ def run_diabetes(cfg: dict, X: np.ndarray, y: np.ndarray):
         tuning[seed] = {str(k): v for k, v in scores.items()}
         theta, sec = _train_nlms(Ztr, ytr, mu, cfg["epochs"], seed, curve("nlms_tuned"))
         add("nlms_tuned", theta, sec, mu=mu, tune=tune)
+        rows[-1]["mu_at_grid_edge"] = _at_edge(mu, cfg["mu_grid"])
 
         rng = np.random.default_rng(seed)
         theta = rng.standard_normal(Ztr.shape[1])
@@ -119,6 +130,13 @@ def run_diabetes(cfg: dict, X: np.ndarray, y: np.ndarray):
              "H3_nlms_mu1_minus_nlms_tuned": compare("nlms_mu1", "nlms_tuned")}
     for name, p in ev.holm({k: v["p_value"] for k, v in tests.items()}).items():
         tests[name]["p_holm"] = p
+    selected = [r["mu"] for r in rows if r["method"] == "nlms_tuned"]
+    for name, result in tests.items():
+        testable = name.startswith("H2") or any(mu != 1.0 for mu in selected)
+        result["testable"] = testable
+        result["supported"] = (bool(result["p_holm"] < 0.05
+                                    and result["mean_difference"] > 0)
+                               if testable else None)
     analysis = {"metric": "test_mse", "planned_tests": tests,
                 "estimate_only": {"nlms_tuned_minus_ols": compare("nlms_tuned", "ols")},
                 "cv_scores": tuning}
@@ -180,7 +198,8 @@ def run_mnist(cfg: dict, Xtr, ytr, Xte, yte):
         train_mse=float(np.mean((Ztr @ theta.T - Ytr) ** 2)))
     (model, status), sec = _timed(logistic, C_star, Xtr, ytr)
     add("logistic", None, model.predict(Xte), sec, status=status,
-        C=C_star, tune_seconds=tune_logistic)
+        C=C_star, tune_seconds=tune_logistic,
+        C_at_grid_edge=_at_edge(C_star, cfg["C_grid"]))
 
     for method, mu, tune in (("nlms_mu1", 1.0, 0.0), ("nlms_tuned", mu_star, tune_nlms)):
         for seed in cfg["seeds"]:
@@ -188,6 +207,8 @@ def run_mnist(cfg: dict, Xtr, ytr, Xte, yte):
             theta, sec = _train_nlms(Ztr, Ytr, mu, cfg["epochs"], seed, record)
             add(method, seed, (Zte @ theta.T).argmax(1), sec, mu=mu,
                 tune_seconds=tune, status="ok",
+                mu_at_grid_edge=(_at_edge(mu, cfg["mu_grid"])
+                                 if method == "nlms_tuned" else None),
                 train_mse=float(np.mean((Ztr @ theta.T - Ytr) ** 2)))
 
     correct = {m: np.mean([p == yte for p in ps], axis=0) for m, ps in predictions.items()}
@@ -206,7 +227,16 @@ def run_mnist(cfg: dict, Xtr, ytr, Xte, yte):
         "estimate_only": {f"{a}_minus_ols": compare(a, "ols", 0.95)
                           for a in ("nlms_mu1", "nlms_tuned")},
         "validation_accuracy": {str(k): v for k, v in scores.items()},
-        "validation_accuracy_logistic": {str(k): v for k, v in c_scores.items()}}
+        "validation_accuracy_logistic": {str(k): v for k, v in c_scores.items()},
+        "selected": {"mu": mu_star, "C": C_star}}
+    for name, result in analysis["planned_comparisons"].items():
+        testable = name != "nlms_mu1_minus_nlms_tuned" or mu_star < 1.0
+        result["hypothesis"] = "H4a" if name.endswith("nlms_tuned") else "H4b"
+        result["testable"] = testable
+        result["supported"] = result["ci_high"] < 0 if testable else None
+    analysis["H4b_supported"] = all(
+        r["supported"] for r in analysis["planned_comparisons"].values()
+        if r["hypothesis"] == "H4b")
     stacked = {m: np.stack(p) for m, p in predictions.items()}
     return rows, curves, analysis, stacked
 
@@ -216,6 +246,7 @@ def environment() -> dict:
     def git(*args):
         try:
             return subprocess.check_output(("git",) + args, text=True,
+                                           cwd=Path(__file__).resolve().parent,
                                            stderr=subprocess.DEVNULL).strip()
         except (OSError, subprocess.CalledProcessError):
             return None
@@ -262,6 +293,8 @@ def run(config_paths, out_dir, data_dir="data", smoke=False):
     """Run the configured experiments and write the result files."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    if any(p.is_file() for p in out.iterdir()):
+        raise FileExistsError(f"{out} already holds files; choose an empty directory")
     seeds, curves, analysis, configs, splits = [], [], {}, {}, {}
     with threadpool_limits(1):
         for path in config_paths:
@@ -284,13 +317,16 @@ def run(config_paths, out_dir, data_dir="data", smoke=False):
     summary = {"smoke": smoke, "datasets": {}}
     for name in configs:
         mine = [r for r in seeds if r["dataset"] == name]
-        summary["datasets"][name] = {
-            method: {key: ev.describe([r[key] for r in mine
-                                       if r["method"] == method and r.get(key) is not None])
-                     for key in ("test_mse", "test_rmse", "test_r2", "test_accuracy",
-                                 "fit_seconds")
-                     if any(r["method"] == method and r.get(key) is not None for r in mine)}
-            for method in dict.fromkeys(r["method"] for r in mine)}
+        summary["datasets"][name] = {}
+        for method in dict.fromkeys(r["method"] for r in mine):
+            runs = [r for r in mine if r["method"] == method]
+            entry = {"failures": sum(r["status"].startswith("failed") for r in runs)}
+            for key in ("test_mse", "test_rmse", "test_r2", "test_accuracy",
+                        "test_error", "train_mse", "fit_seconds"):
+                values = [r[key] for r in runs if r.get(key) is not None]
+                if values:
+                    entry[key] = ev.describe(values)
+            summary["datasets"][name][method] = entry
 
     _write_csv(out / "seed_results.csv", seeds)
     _write_csv(out / "metrics.csv", curves)

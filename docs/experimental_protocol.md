@@ -1,4 +1,4 @@
-# Experimental protocol (M2, under review)
+# Experimental protocol (M2, frozen)
 
 Drafted 2026-12-22, before any test-set metric was computed during drafting; revised in review (§11). The repository holds no results. It takes effect when M2 is frozen; later changes must be listed here with their reason.
 

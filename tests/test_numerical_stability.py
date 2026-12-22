@@ -62,3 +62,8 @@ def test_correlated_equations_converge_at_cos_squared(angle):
 def test_ols_is_minimum_norm_when_rank_deficient():
     Z = np.array([[1.0, 1.0], [2.0, 2.0]])
     np.testing.assert_allclose(lm.fit_ols(Z, np.array([2.0, 4.0])), [1.0, 1.0])
+
+
+def test_proportional_rule_reports_overflow_on_the_last_update():
+    with np.errstate(over="ignore"), pytest.raises(lm.ProportionalFailure):
+        run_b(np.array([1e300]), np.array([1e-300]), 1e10)

@@ -7,7 +7,7 @@ import numpy as np
 
 
 class ProportionalFailure(RuntimeError):
-    """Algorithm B met a zero or non-finite prediction."""
+    """Algorithm B met a zero or non-finite prediction or parameter."""
 
 
 def nlms_epoch(theta: np.ndarray, Z: np.ndarray, Y: np.ndarray,
@@ -40,6 +40,8 @@ def proportional_epoch(theta: np.ndarray, Z: np.ndarray, y: np.ndarray,
         if not np.isfinite(prediction) or abs(prediction) < tol:
             raise ProportionalFailure(f"prediction {prediction!r} at sample {i}")
         theta *= y[i] / prediction
+    if not np.isfinite(theta).all():
+        raise ProportionalFailure("non-finite parameters after the last update")
 
 
 def fit_ols(Z: np.ndarray, Y: np.ndarray) -> np.ndarray:
