@@ -24,7 +24,7 @@ MNIST is downloaded from the `fgnt/mnist` GitHub mirror on first use and checked
 ## Reproducing the experiments
 CI (`.github/workflows/tests.yml`) runs the tests and a synthetic smoke run on every push and pull request.
 
-The full experiment is started by hand: **Actions → experiments → Run workflow**. It produces one artifact, `rhind-experiment-results`, kept for 90 days. To do the same locally with Python 3.12, from a clean commit:
+The full experiment (`.github/workflows/experiments.yml`) runs on every push and pull request, and by hand: **Actions → experiments → Run workflow**. Each run produces one artifact, `rhind-experiment-results`, kept for 90 days. To do the same locally with Python 3.12, from a clean commit:
 
 ```bash
 pip install -r requirements-lock.txt && pip install --no-deps -e .
