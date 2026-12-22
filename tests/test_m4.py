@@ -187,7 +187,33 @@ def test_comparison_ignores_only_timings(results, tmp_path):
     other = shutil.copytree(results, tmp_path / "other")
     edit_csv(other / "seed_results.csv", "fit_seconds", lambda v: v + 100)
     edit_csv(other / "seed_results.csv", "tune_seconds", lambda v: v + 100)
+    rehash(other, "seed_results.csv")
     edit_json(other, "summary.json", lambda d: d["datasets"]["diabetes"]["ols"]
               ["fit_seconds"].update(mean=100.0))
     done = script("verify_results.py", results, "--compare", other)
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+@pytest.mark.parametrize("key,value", [("git_commit", "0" * 40), ("numpy", "0.0"),
+                                       ("data_checksums", {})])
+def test_comparison_requires_the_same_provenance(results, tmp_path, key, value):
+    other = shutil.copytree(results, tmp_path / "other")
+    edit_json(other, "environment.json", lambda d: d.update({key: value}))
+    done = script("verify_results.py", results, "--compare", other)
+    assert done.returncode == 1 and f"environment.json.{key}" in done.stdout
+
+
+def test_comparison_accepts_different_hardware(results, tmp_path):
+    other = shutil.copytree(results, tmp_path / "other")
+    edit_json(other, "environment.json", lambda d: d.update(cpu="another CPU"))
+    done = script("verify_results.py", results, "--compare", other)
+    assert done.returncode == 0 and "another CPU" in done.stdout
+
+
+def test_comparison_validates_the_second_manifest(results, tmp_path):
+    other = shutil.copytree(results, tmp_path / "other")
+    figure = other / "figures/convergence.png"
+    figure.write_bytes(figure.read_bytes() + b"x")
+    done = script("verify_results.py", results, "--compare", other)
+    assert done.returncode == 1
+    assert "second package: checksum mismatch: figures/convergence.png" in done.stdout

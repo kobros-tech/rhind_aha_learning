@@ -18,6 +18,9 @@ sys.path.insert(0, str(ROOT / "src"))
 from rhind_aha import datasets as ds, evaluation as ev  # noqa: E402
 
 TIMING = {"fit_seconds", "tune_seconds"}
+# Must agree between two runs. CPU and platform may differ and are only printed.
+PROVENANCE = ("git_commit", "git_dirty", "python", "numpy", "scipy", "scikit_learn",
+              "blas_threads", "data_checksums")
 problems = []
 
 
@@ -41,17 +44,18 @@ def close(a, b):
     return math.isclose(float(a), float(b), rel_tol=1e-6, abs_tol=1e-9)
 
 
-def check_files(out):
+def check_files(out, label=""):
     manifest = load(out, "manifest.json")
     present = {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()}
-    check(present - {"manifest.json"} == set(manifest), "manifest does not list every file")
+    check(present - {"manifest.json"} == set(manifest),
+          f"{label}manifest does not list every file")
     for name, digest in manifest.items():
         path = out / name
         check(path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest,
-              f"checksum mismatch: {name}")
+              f"{label}checksum mismatch: {name}")
     for figure in ("mnist_accuracy", "diabetes_regression", "convergence",
                    "runtime_comparison"):
-        check(f"figures/{figure}.png" in present, f"missing figure {figure}")
+        check(f"figures/{figure}.png" in present, f"{label}missing figure {figure}")
 
 
 def check_provenance(configs, environment):
@@ -199,7 +203,17 @@ def same(a, b, where):
 
 
 def compare_runs(out, other, datasets):
-    """Compare every result file of two packages."""
+    """Compare the scientific content and provenance of two packages.
+
+    Both manifests are validated. Figures are not compared with each other,
+    because they are drawn from the compared data.
+    """
+    check_files(other, "second package: ")
+    first, second = load(out, "environment.json"), load(other, "environment.json")
+    for key in PROVENANCE:
+        same(first.get(key), second.get(key), f"environment.json.{key}")
+    for label, env in (("first", first), ("second", second)):
+        print(f"{label} run hardware:", env.get("cpu"), "|", env.get("platform"))
     for name in ("seed_results.csv", "metrics.csv"):
         same(read_csv(out / name), read_csv(other / name), name)
     for name in ("summary.json", "statistical_analysis.json", "splits.json",

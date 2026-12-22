@@ -5,9 +5,9 @@
 The Egyptian procedure rescales a guess to solve a direct proportion. Applied along a chosen correction direction, the same arithmetic gives the step length of Kaczmarz / normalised LMS. Choosing the direction is a modern addition. This project claims **no new algorithm**, and neither Kaczmarz nor NLMS historically derived from the Egyptian method.
 
 ## Status
-**M2 (protocol) is frozen and M3 (implementation) accepted. M4 (automation and experiments) is in progress.**
+**M2–M4 are complete. M5 (analysis) is under review.**
 
-**There are no results yet.**
+Results and their limits are in `docs/results_analysis.md`. An independent second run to confirm reproducibility is still outstanding.
 
 ## Use
 Results go to an empty directory.
