@@ -42,7 +42,15 @@ Every earlier sample is erased, and more epochs change nothing. A relaxed versio
 ## 3. Why one observation is not enough
 One sample constrains θ only to the hyperplane {θ : θᵀz=y}, of dimension d. B picks the point on the ray through θ₀. The nearest point to θ₀ is θ₀ + r z/‖z‖². For r≠0 the two coincide only if z is parallel to θ₀.
 
-**Coordinate by coordinate.** Scaling only θ_j by y/ŷ leaves a new residual r(1 − θ_j z_j/ŷ): not exact, and it grows if θ_j z_j/ŷ < 0. The prediction is *affine* in θ_j. The exact one-coordinate solution is θ_j + r/z_j, obtained by rule (i) or (ii) of §1. Swept over a dataset in the least-squares sense this is coordinate descent.
+**Proportional scaling of one coordinate.** Scaling only θ_j by y/ŷ leaves a new residual r(1 − θ_j z_j/ŷ). For r≠0 this is not exact unless θ_j z_j = ŷ, and it is larger in size than r when θ_j z_j/ŷ < 0 or > 2.
+
+**Exact coordinate solve, one observation.** The prediction is *affine* in θ_j. If z_j≠0, the update θ_j ← θ_j + r/z_j fits that one observation exactly, by rule (i) or (ii) of §1. It generally changes the fit to other observations.
+
+**Coordinate descent, aggregate least squares.** This is a different operation. Minimising ½ Σ_i (y_i − θᵀz_i)² over θ_j alone, with Σ_i z_ij² > 0, gives
+
+  θ_j ← θ_j + Σ_i z_ij r_i / Σ_i z_ij².
+
+It solves one scalar equation, ∂L/∂θ_j = 0, which is affine in θ_j (so two trial values would locate the root; that is double false position, not an RMP method). It is not a sequence or average of single-observation solves, and reduces to r/z_j only when there is one observation.
 
 ## 4. Minimum extension: false position on the correction (Algorithm C)
 Choose a direction d with dᵀz≠0 and treat the **amount of correction** α as the unknown:
@@ -68,14 +76,14 @@ We propose d=z. It gives the smallest Euclidean change that fits the sample. Tha
 
 ## 5. Many observations
 - **Consistent system.** Cyclic sweeps with μ=1 converge to the solution nearest θ₀ (Kaczmarz, 1937). If rows are drawn with probability proportional to ‖z_i‖², each step multiplies the expected squared error to that solution by at most 1 − σ²_min/‖Z‖²_F, where σ_min is the smallest nonzero singular value (Strohmer & Vershynin, 2009, for full column rank). Our experiments use random permutations, so this rate does not apply to them directly.
-- **Small steps.** As μ→0, cyclic NLMS tends to the least-squares solution with samples weighted by 1/‖z‖², not to OLS.
-- **Inconsistent (noisy) data.** No θ satisfies every update, so there is no common fixed point. After each step the latest sample is fitted exactly, noise included. The iterate keeps moving.
+- **Small steps.** One cyclic sweep equals a gradient step of size μ on ½ Σ_i (y_i − θᵀz_i)²/‖z_i‖², up to terms of order μ². Hence as μ→0 the limit is a norm-weighted least-squares solution, not OLS. This is a sketch, not a full proof. Widrow & Lehr (1990, p. 1430) give the related statement that α-LMS converges in the mean to the least-squares solution for the normalised training set.
+- **Inconsistent (noisy) data.** No θ satisfies every equation, so there is no common fixed point. With μ=1, each step fits the latest sample exactly, noise included, and the iterate keeps moving.
 - **Noise level, idealised.** For isotropic standard Gaussian inputs, p=d+1 parameters and noise variance σ², the steady-state excess MSE is approximately σ² · μ/(2−μ) · p/(p−2). Simulation with p=11 gave 1.218σ², 0.407σ², 0.064σ² for μ=1, 0.5, 0.1 (approximation: 1.222, 0.407, 0.064). Real data violate these assumptions; use this only to form a hypothesis.
-- **Correlated features.** For two equations whose normals meet at angle φ, the error shrinks by cos²φ per sweep: instant at 90°, 0.75 at 30°, 0.9975 at 0.05 rad. Uncentred features and a constant 1 make samples nearly parallel.
+- **Correlated features.** Take two consistent equations with unit normals at angle φ, and μ=1. After the first projection, each further projection multiplies the **squared error** by cos²φ (the error norm by |cos φ|). A full sweep is two projections, so it multiplies the error norm by cos²φ and the squared error by cos⁴φ. Per sweep, the norm factor is 0 at 90°, 0.75 at 30° and about 0.9975 at 0.05 rad. Uncentred features and a constant 1 tend to make samples nearly parallel.
 - **A batch cannot be solved by one ratio.** n equations in one α generally have no solution. A criterion such as least squares must be added. Exact line search along −∇L is double false position applied to the (affine) directional derivative: this is Cauchy's steepest descent.
 
 ## 6. Multiclass scores
 Ten outputs ŷ=Θz with one-hot y. False position does not solve classification. It can only be applied to ten separate regressions: Θ' = Θ + μ (y−Θz) zᵀ/‖z‖², predicting argmax. The squared loss on one-hot targets, and the argmax, are further modern choices.
 
 ## 7. Verification
-The derivations are checked in `tests/` (exact rationals for Problems 24–27 and the affine residual; memorylessness of B; C with d=z; the Kaczmarz limit; the cos²φ rate; the small-step limit). Tests support the proofs; they do not replace them. The noise-level simulation in §5 was a one-off synthetic check and is not part of the test suite.
+The statements above rest on the arguments given here and the works cited. **Implementation-level verification belongs to M3.** The repository already contains preliminary test code, which has not been reviewed as part of M2. The noise-level figures in §5 come from a one-off synthetic simulation whose script is not in the repository, so they are illustrative only.

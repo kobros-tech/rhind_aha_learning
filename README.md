@@ -5,9 +5,13 @@
 The Egyptian procedure rescales a guess to solve a direct proportion. Applied along a chosen correction direction, the same arithmetic gives the step length of Kaczmarz / normalised LMS. Choosing the direction is a modern addition. This project claims **no new algorithm**, and neither Kaczmarz nor NLMS historically derived from the Egyptian method.
 
 ## Status
-M2 (protocol) and M3 (implementation, tests) are done. **The full experiments have not been run, and there are no results.** M4 adds GitHub Actions, figures and verification of outputs.
+**M2 (experimental specification) is under review and not yet frozen.**
 
-## Use
+The repository also contains preliminary code, tests and configurations for M3, committed before this review. They have **not been reviewed**, and M3 is not claimed complete. M4 (experiments, GitHub Actions, figures, output verification) has not started. **There are no results.**
+
+## Use (preliminary M3 code)
+Do not run the full experiment before M2 is frozen and M3 is reviewed.
+
 ```bash
 pip install -e ".[dev]"
 pytest                                                        # no MNIST download needed

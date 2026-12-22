@@ -6,9 +6,10 @@
 | Simple false position | Algorithm A itself. |
 | Double false position, regula falsi | Two guesses; exact for affine functions; regula falsi iterates for nonlinear roots. Later methods. |
 | OLS | Minimises squared error over all data at once. Baseline, not equivalent. |
-| Gradient descent / SGD | Step length is a chosen rate times the gradient. For one sample, SGD with rate μ/‖z‖² is identical to NLMS. |
-| Widrow–Hoff (1960), α-LMS | α-LMS is the normalised update θ+α r z/‖z‖². |
-| NLMS (Nagumo & Noda, 1967) | **Identical** to C with d=z (μ=1, no regulariser ε). |
+| Gradient descent / SGD | Step length is a chosen rate times the gradient. For one sample and loss ½r², SGD with rate μ/‖z‖² is identical to NLMS. |
+| μ-LMS (Widrow–Hoff LMS, **unnormalised**) | θ + 2μ_w r z: a constant coefficient, so the correction scales with ‖z‖² (Widrow & Lehr, 1990, p. 1429, eq. 33; μ_w is their μ, not ours). Not the same as C. |
+| α-LMS (Widrow–Hoff delta rule, **normalised**) | θ + α r z/‖z‖² (same source, p. 1424, eq. 10). Same form as relaxed NLMS with α=μ; C is α=1. |
+| NLMS (Nagumo & Noda, 1967) | With μ=1 and no regulariser ε, **identical** to C with d=z. |
 | Kaczmarz (1937); ART (Gordon, Bender & Herman, 1970) | **Identical** to C with d=z. |
 | Passive–Aggressive regression (Crammer et al., 2006) | With insensitivity ε=0 and no cap on the step: identical. |
 | Perceptron | Mistake-driven, fixed step along ±z, on signs. A relative (relaxation methods for inequalities), not the same rule. |
@@ -19,7 +20,7 @@
 These are the established ways to make *ratio* corrections work in many dimensions:
 
 - **Iterative proportional fitting** (Deming & Stephan, 1940): rescales table entries to match totals.
-- **MART** (Gordon et al., 1970): θ_j ← θ_j (y/θᵀz)^(μ z_j), for θ>0, z_j∈[0,1], y>0. With one unknown and z=1 it is exactly Algorithm A. With 0/1 features one step fits the sample exactly.
+- **MART** (Gordon et al., 1970): θ_j ← θ_j (y/θᵀz)^(μ z_j), for θ>0, z_j∈[0,1], y>0. With μ=1, one unknown and z=1 it is exactly Algorithm A; with μ=1 and 0/1 features one step fits the sample exactly.
 - **EM / Richardson–Lucy** and **Lee–Seung (2001)** non-negative updates: parameters multiplied by a ratio of target-based to prediction-based quantities.
 - **Exponentiated gradient, EG±** (Kivinen & Warmuth, 1997): multiplicative online regression, including signed weights.
 
@@ -59,5 +60,6 @@ My search was short and targeted, not systematic. It surfaced no prior paper lin
 9. Lee, D. D. & Seung, H. S. (2001). *NIPS* 13, 556–562. Checked.
 10. Kivinen, J. & Warmuth, M. K. (1997). *Inf. Comput.* 132, 1–63. Checked.
 11. Duttweiler, D. L. (2000). *IEEE Trans. Speech Audio Process.* 8, 508–518. Checked.
-12. Nadeau, C. & Bengio, Y. (2003). Inference for the generalization error. *Machine Learning* 52, 239–281. Title and authors checked; **confirm volume and pages**.
+12. Nadeau, C. & Bengio, Y. (2003). Inference for the generalization error. *Machine Learning* 52, 239–281. Checked against the article text; relevant sections read.
 13. Efron, B., Hastie, T., Johnstone, I. & Tibshirani, R. (2004). *Ann. Stat.* 32, 407–499 (source of the Diabetes data). Checked.
+14. Widrow, B. & Lehr, M. A. (1990). 30 years of adaptive neural networks: perceptron, Madaline, and backpropagation. *Proc. IEEE* 78(9), 1415–1442. Relevant pages read (1424, 1429–1430). https://isl.stanford.edu/~widrow/papers/j199030years.pdf
