@@ -2,6 +2,7 @@
 import csv
 import hashlib
 import json
+import math
 import os
 import platform
 import subprocess
@@ -34,16 +35,37 @@ def _train_nlms(Z, Y, mu, epochs, seed, on_epoch=None):
     seconds = 0.0
     for epoch in range(1, epochs + 1):
         order = rng.permutation(len(Z))
-        _, dt = _timed(lm.nlms_epoch, theta, Z, Y, order, mu)
-        seconds += dt
-        if on_epoch:
-            on_epoch(epoch, theta)
+        # Divergence is detected and recorded by the caller.
+        with np.errstate(over="ignore", invalid="ignore"):
+            _, dt = _timed(lm.nlms_epoch, theta, Z, Y, order, mu)
+            seconds += dt
+            if on_epoch:
+                on_epoch(epoch, theta)
     return theta, seconds
 
 
 def _at_edge(value, grid) -> bool:
     """True when a selected hyperparameter is the smallest or largest tried."""
     return value in (min(grid), max(grid))
+
+
+def _losses(curves, method, seed):
+    return [c["train_mse"] for c in curves
+            if c["method"] == method and c["seed"] == seed]
+
+
+def _failure(theta, losses):
+    """Reason why a fitted linear model cannot be evaluated, or None."""
+    if not np.isfinite(theta).all():
+        return "failed: non-finite parameters"
+    if not np.isfinite(losses).all():
+        return "failed: non-finite training loss"
+    return None
+
+
+def _not_performed(failed_seeds):
+    return {"performed": False, "failed_seeds": failed_seeds,
+            "reason": "required runs failed; not computed on a reduced sample"}
 
 
 def _cv_mu(X, y, cfg, seed):
@@ -56,9 +78,13 @@ def _cv_mu(X, y, cfg, seed):
             train = np.concatenate([f for j, f in enumerate(folds) if j != k])
             Xt, Xv = ds.standardize(X[train], X[valid])
             theta, _ = _train_nlms(ds.add_bias(Xt), y[train], mu, cfg["epochs"], seed)
-            errors.append(np.mean((ds.add_bias(Xv) @ theta - y[valid]) ** 2))
-        scores[mu] = float(np.mean(errors))
-    return min(scores, key=scores.get), scores
+            with np.errstate(over="ignore", invalid="ignore"):
+                error = np.mean((ds.add_bias(Xv) @ theta - y[valid]) ** 2)
+            errors.append(error if np.isfinite(theta).all() else np.inf)
+        mean = float(np.mean(errors))
+        scores[mu] = mean if np.isfinite(mean) else float("inf")
+    finite = {mu: s for mu, s in scores.items() if np.isfinite(s)}
+    return (min(finite, key=finite.get) if finite else None), scores
 
 
 def run_diabetes(cfg: dict, X: np.ndarray, y: np.ndarray):
@@ -74,14 +100,18 @@ def run_diabetes(cfg: dict, X: np.ndarray, y: np.ndarray):
             row = {"dataset": "diabetes", "method": method, "seed": seed, "mu": mu,
                    "fit_seconds": seconds, "tune_seconds": tune, "status": status}
             if theta is not None:
-                with np.errstate(over="ignore", invalid="ignore"):
-                    metrics = ev.regression_metrics(yte, Zte @ theta)
-                    train_mse = float(np.mean((Ztr @ theta - ytr) ** 2))
-                if np.isfinite([metrics["mse"], train_mse]).all():
-                    row.update({f"test_{k}": v for k, v in metrics.items()})
-                    row["train_mse"] = train_mse
-                else:
-                    row["status"] = "failed: non-finite predictions"
+                reason = _failure(theta, _losses(curves, method, seed))
+                if reason is None:
+                    with np.errstate(over="ignore", invalid="ignore"):
+                        metrics = ev.regression_metrics(yte, Zte @ theta)
+                        train_mse = float(np.mean((Ztr @ theta - ytr) ** 2))
+                    if np.isfinite([*metrics.values(), train_mse]).all():
+                        row.update({f"test_{k}": v for k, v in metrics.items()})
+                        row["train_mse"] = train_mse
+                    else:
+                        reason = "failed: non-finite predictions or metrics"
+                if reason:
+                    row["status"] = reason
             rows.append(row)
 
         def curve(method):
@@ -92,11 +122,12 @@ def run_diabetes(cfg: dict, X: np.ndarray, y: np.ndarray):
         theta, sec = _timed(lm.fit_ols, Ztr, ytr)
         add("ols", theta, sec)
         record = set(range(1, 51)) | set(range(500, cfg["gd_iterations"] + 1, 500))
-        (theta, history), sec = _timed(lm.fit_gradient_descent, Ztr, ytr,
-                                       cfg["gd_iterations"], record)
-        add("gd", theta, sec)
+        with np.errstate(over="ignore", invalid="ignore"):
+            (theta, history), sec = _timed(lm.fit_gradient_descent, Ztr, ytr,
+                                           cfg["gd_iterations"], record)
         curves.extend({"dataset": "diabetes", "method": "gd", "seed": seed, "step": t,
                        "train_mse": m} for t, m in history)
+        add("gd", theta, sec)
         mean_only = np.zeros(Ztr.shape[1])
         mean_only[-1] = ytr.mean()
         add("mean", mean_only, 0.0)
@@ -105,55 +136,86 @@ def run_diabetes(cfg: dict, X: np.ndarray, y: np.ndarray):
         add("nlms_mu1", theta, sec, mu=1.0)
         (mu, scores), tune = _timed(_cv_mu, X[train], ytr, cfg, seed)
         tuning[seed] = {str(k): v for k, v in scores.items()}
-        theta, sec = _train_nlms(Ztr, ytr, mu, cfg["epochs"], seed, curve("nlms_tuned"))
-        add("nlms_tuned", theta, sec, mu=mu, tune=tune)
-        rows[-1]["mu_at_grid_edge"] = _at_edge(mu, cfg["mu_grid"])
+        if mu is None:
+            add("nlms_tuned", None, 0.0, tune=tune,
+                status="failed: no finite cross-validation score")
+        else:
+            theta, sec = _train_nlms(Ztr, ytr, mu, cfg["epochs"], seed,
+                                     curve("nlms_tuned"))
+            add("nlms_tuned", theta, sec, mu=mu, tune=tune)
+            rows[-1]["mu_at_grid_edge"] = _at_edge(mu, cfg["mu_grid"])
 
-        rng = np.random.default_rng(seed)
-        theta = rng.standard_normal(Ztr.shape[1])
+        # M2: the initial vector and the permutations each build their own generator.
+        theta = np.random.default_rng(seed).standard_normal(Ztr.shape[1])
+        order_rng = np.random.default_rng(seed)
         status, seconds = "ok", 0.0
         try:
             for _ in range(cfg["epochs"]):
                 _, dt = _timed(lm.proportional_epoch, theta, Ztr, ytr,
-                               rng.permutation(len(ytr)))
+                               order_rng.permutation(len(ytr)))
                 seconds += dt
         except lm.ProportionalFailure as error:
             status, theta = f"failed: {error}", None
         add("proportional", theta, seconds, status=status)
 
-    by = {m: [r["test_mse"] for r in rows if r["method"] == m]
-          for m in ("ols", "nlms_mu1", "nlms_tuned")}
     n_train, n_test = len(train), len(test)
-    compare = lambda a, b: ev.corrected_resampled_t(
-        np.subtract(by[a], by[b]), n_train, n_test)
+
+    def compare(a, b):
+        failed = {m: [r["seed"] for r in rows
+                      if r["method"] == m and r["status"] != "ok"] for m in (a, b)}
+        failed = {m: s for m, s in failed.items() if s}
+        if failed:
+            return _not_performed(failed)
+        values = {m: [r["test_mse"] for r in rows if r["method"] == m] for m in (a, b)}
+        with np.errstate(over="ignore", invalid="ignore"):
+            result = ev.corrected_resampled_t(
+                np.subtract(values[a], values[b]), n_train, n_test)
+        if not all(math.isfinite(v) for v in result.values()):
+            return {"performed": False, "reason": "statistic overflowed"}
+        return {"performed": True, **result}
+
     tests = {"H2_nlms_mu1_minus_ols": compare("nlms_mu1", "ols"),
              "H3_nlms_mu1_minus_nlms_tuned": compare("nlms_mu1", "nlms_tuned")}
-    for name, p in ev.holm({k: v["p_value"] for k, v in tests.items()}).items():
-        tests[name]["p_holm"] = p
+    # The Holm family stays at two: a missing test counts as p = 1.
+    adjusted = ev.holm({k: v.get("p_value", 1.0) for k, v in tests.items()})
     selected = [r["mu"] for r in rows if r["method"] == "nlms_tuned"]
     for name, result in tests.items():
         testable = name.startswith("H2") or any(mu != 1.0 for mu in selected)
         result["testable"] = testable
-        result["supported"] = (bool(result["p_holm"] < 0.05
-                                    and result["mean_difference"] > 0)
-                               if testable else None)
-    analysis = {"metric": "test_mse", "planned_tests": tests,
-                "estimate_only": {"nlms_tuned_minus_ols": compare("nlms_tuned", "ols")},
-                "cv_scores": tuning}
+        result["supported"] = None
+        if result["performed"]:
+            result["p_holm"] = adjusted[name]
+            if testable:
+                result["supported"] = bool(adjusted[name] < 0.05
+                                           and result["mean_difference"] > 0)
+    estimates = {"nlms_tuned_minus_ols": compare("nlms_tuned", "ols")}
+    complete = all(r["performed"] for r in (*tests.values(), *estimates.values()))
+    analysis = {"status": "complete" if complete else "incomplete",
+                "metric": "test_mse", "planned_tests": tests,
+                "estimate_only": estimates, "cv_scores": tuning}
     return rows, curves, analysis, splits
+
+
+def _classify(Z, theta):
+    """Predicted classes, or None when a score is not finite."""
+    with np.errstate(over="ignore", invalid="ignore"):
+        scores = Z @ theta.T
+    return scores.argmax(1) if np.isfinite(scores).all() else None
 
 
 def _accuracy_curve(curves, method, seed, Z, Y, labels):
     def record(epoch, theta):
         scores = Z @ theta.T
+        accuracy = (float(np.mean(scores.argmax(1) == labels))
+                    if np.isfinite(scores).all() else float("nan"))
         curves.append({"dataset": "mnist", "method": method, "seed": seed,
                        "step": epoch, "train_mse": float(np.mean((scores - Y) ** 2)),
-                       "train_accuracy": float(np.mean(scores.argmax(1) == labels))})
+                       "train_accuracy": accuracy})
     return record
 
 
 def run_mnist(cfg: dict, Xtr, ytr, Xte, yte):
-    """Return per-seed rows, convergence rows, statistics and test predictions.
+    """Return rows, convergence rows, statistics, test predictions and split.
 
     Hyperparameters use only the training set. Test data are used once per
     fitted model, after all choices have been made.
@@ -161,84 +223,130 @@ def run_mnist(cfg: dict, Xtr, ytr, Xte, yte):
     Ztr, Zte, Ytr = ds.add_bias(Xtr), ds.add_bias(Xte), ds.one_hot(ytr)
     fit_idx, val_idx = ds.split_indices(len(ytr), cfg["validation_fraction"],
                                         cfg["validation_seed"])
-    rows, curves, predictions = [], [], {}
+    split = {"seed": cfg["validation_seed"], "fit": fit_idx.tolist(),
+             "validation": val_idx.tolist()}
+    rows, curves, predictions, prediction_seeds = [], [], {}, {}
 
     scores, tune_nlms = {}, 0.0
     for mu in cfg["mu_grid"]:
         theta, sec = _train_nlms(Ztr[fit_idx], Ytr[fit_idx], mu, cfg["epochs"],
                                  cfg["tuning_seed"])
         tune_nlms += sec
-        scores[mu] = float(np.mean((Ztr[val_idx] @ theta.T).argmax(1) == ytr[val_idx]))
-    mu_star = max(scores, key=scores.get)
+        predicted = _classify(Ztr[val_idx], theta) if np.isfinite(theta).all() else None
+        scores[mu] = (None if predicted is None
+                      else float(np.mean(predicted == ytr[val_idx])))
+    finite = {mu: s for mu, s in scores.items() if s is not None}
+    mu_star = max(finite, key=finite.get) if finite else None
 
     def logistic(C, X, y):
         model = LogisticRegression(C=C, max_iter=cfg["logistic_max_iter"])
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always", ConvergenceWarning)
             model.fit(X, y)
-        converged = not any(issubclass(w.category, ConvergenceWarning) for w in caught)
-        return model, "ok" if converged else "max_iter reached"
+        converged = True
+        for w in caught:
+            if issubclass(w.category, ConvergenceWarning):
+                converged = False
+            else:  # do not swallow unrelated warnings
+                warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
+        return model, {"converged": converged,
+                       "status": "ok" if converged else "max_iter reached",
+                       "n_iter": int(np.max(model.n_iter_))}
 
-    c_scores, tune_logistic = {}, 0.0
+    candidates, tune_logistic = {}, 0.0
     for C in cfg["C_grid"]:
-        (model, _), sec = _timed(logistic, C, Xtr[fit_idx], ytr[fit_idx])
+        (model, info), sec = _timed(logistic, C, Xtr[fit_idx], ytr[fit_idx])
         tune_logistic += sec
-        c_scores[C] = float(model.score(Xtr[val_idx], ytr[val_idx]))
-    C_star = max(c_scores, key=c_scores.get)
+        candidates[C] = {"validation_accuracy": float(model.score(Xtr[val_idx],
+                                                                  ytr[val_idx])), **info}
+    C_star = max(candidates, key=lambda C: candidates[C]["validation_accuracy"])
 
-    def add(method, seed, predicted, seconds, **extra):
-        accuracy = float(np.mean(predicted == yte))
-        rows.append({"dataset": "mnist", "method": method, "seed": seed,
-                     "test_accuracy": accuracy, "test_error": 1.0 - accuracy,
-                     "fit_seconds": seconds, **extra})
-        predictions.setdefault(method, []).append(predicted.astype(np.uint8))
+    def add(method, seed, predicted, seconds, status="ok", **extra):
+        row = {"dataset": "mnist", "method": method, "seed": seed,
+               "fit_seconds": seconds, "status": status, **extra}
+        if predicted is not None:
+            accuracy = float(np.mean(predicted == yte))
+            row.update(test_accuracy=accuracy, test_error=1.0 - accuracy)
+            predictions.setdefault(method, []).append(predicted.astype(np.uint8))
+            prediction_seeds.setdefault(method, []).append(seed)
+        rows.append(row)
+
+    def add_linear(method, seed, theta, seconds, losses=(), **extra):
+        status = _failure(theta, losses)
+        predicted = None if status else _classify(Zte, theta)
+        train_mse = None
+        if predicted is not None:
+            with np.errstate(over="ignore", invalid="ignore"):
+                train_mse = float(np.mean((Ztr @ theta.T - Ytr) ** 2))
+            if not math.isfinite(train_mse):
+                predicted, train_mse = None, None
+        if predicted is None and status is None:
+            status = "failed: non-finite predictions or metrics"
+        add(method, seed, predicted, seconds, status or "ok",
+            train_mse=train_mse, **extra)
 
     theta, sec = _timed(lm.fit_ols, Ztr, Ytr)
-    add("ols", None, (Zte @ theta.T).argmax(1), sec, status="ok",
-        train_mse=float(np.mean((Ztr @ theta.T - Ytr) ** 2)))
-    (model, status), sec = _timed(logistic, C_star, Xtr, ytr)
-    add("logistic", None, model.predict(Xte), sec, status=status,
-        C=C_star, tune_seconds=tune_logistic,
+    add_linear("ols", None, theta, sec)
+    (model, info), sec = _timed(logistic, C_star, Xtr, ytr)
+    add("logistic", None, model.predict(Xte) if np.isfinite(model.coef_).all() else None,
+        sec, info["status"] if np.isfinite(model.coef_).all()
+        else "failed: non-finite parameters",
+        C=C_star, n_iter=info["n_iter"], tune_seconds=tune_logistic,
         C_at_grid_edge=_at_edge(C_star, cfg["C_grid"]))
 
     for method, mu, tune in (("nlms_mu1", 1.0, 0.0), ("nlms_tuned", mu_star, tune_nlms)):
         for seed in cfg["seeds"]:
+            if mu is None:
+                add(method, seed, None, 0.0, "failed: no finite validation score",
+                    mu=None, tune_seconds=tune)
+                continue
             record = _accuracy_curve(curves, method, seed, Ztr, Ytr, ytr)
             theta, sec = _train_nlms(Ztr, Ytr, mu, cfg["epochs"], seed, record)
-            add(method, seed, (Zte @ theta.T).argmax(1), sec, mu=mu,
-                tune_seconds=tune, status="ok",
-                mu_at_grid_edge=(_at_edge(mu, cfg["mu_grid"])
-                                 if method == "nlms_tuned" else None),
-                train_mse=float(np.mean((Ztr @ theta.T - Ytr) ** 2)))
-
-    correct = {m: np.mean([p == yte for p in ps], axis=0) for m, ps in predictions.items()}
+            add_linear(method, seed, theta, sec, _losses(curves, method, seed),
+                       mu=mu, tune_seconds=tune,
+                       mu_at_grid_edge=(_at_edge(mu, cfg["mu_grid"])
+                                        if method == "nlms_tuned" else None))
 
     def compare(a, b, level):
-        return ev.paired_bootstrap(correct[a] - correct[b], level,
-                                   cfg["bootstrap_resamples"])
+        failed = {m: [r["seed"] for r in rows if r["method"] == m
+                      and "test_accuracy" not in r] for m in (a, b)}
+        failed = {m: s for m, s in failed.items() if s}
+        if failed:
+            return _not_performed(failed)
+        correct = {m: np.mean([p == yte for p in predictions[m]], axis=0)
+                   for m in (a, b)}
+        return {"performed": True, **ev.paired_bootstrap(
+            correct[a] - correct[b], level, cfg["bootstrap_resamples"])}
 
     family = 1 - 0.05 / 3  # Bonferroni over the three H4 comparisons
-    analysis = {
-        "metric": "test_accuracy",
-        "planned_comparisons": {
-            f"{a}_minus_{b}": compare(a, b, family) for a, b in
-            (("nlms_mu1", "nlms_tuned"), ("nlms_mu1", "logistic"),
-             ("nlms_tuned", "logistic"))},
-        "estimate_only": {f"{a}_minus_ols": compare(a, "ols", 0.95)
-                          for a in ("nlms_mu1", "nlms_tuned")},
-        "validation_accuracy": {str(k): v for k, v in scores.items()},
-        "validation_accuracy_logistic": {str(k): v for k, v in c_scores.items()},
-        "selected": {"mu": mu_star, "C": C_star}}
-    for name, result in analysis["planned_comparisons"].items():
-        testable = name != "nlms_mu1_minus_nlms_tuned" or mu_star < 1.0
-        result["hypothesis"] = "H4a" if name.endswith("nlms_tuned") else "H4b"
+    planned = {f"{a}_minus_{b}": compare(a, b, family) for a, b in
+               (("nlms_mu1", "nlms_tuned"), ("nlms_mu1", "logistic"),
+                ("nlms_tuned", "logistic"))}
+    for name, result in planned.items():
+        first = name == "nlms_mu1_minus_nlms_tuned"
+        testable = not first or mu_star != 1.0
+        result["hypothesis"] = "H4a" if first else "H4b"
         result["testable"] = testable
-        result["supported"] = result["ci_high"] < 0 if testable else None
-    analysis["H4b_supported"] = all(
-        r["supported"] for r in analysis["planned_comparisons"].values()
-        if r["hypothesis"] == "H4b")
+        result["supported"] = (result["ci_high"] < 0
+                               if testable and result["performed"] else None)
+    h4b = [r["supported"] for r in planned.values() if r["hypothesis"] == "H4b"]
+    estimates = {f"{a}_minus_ols": compare(a, "ols", 0.95)
+                 for a in ("nlms_mu1", "nlms_tuned")}
+    complete = all(r["performed"] for r in (*planned.values(), *estimates.values()))
+    analysis = {
+        "status": "complete" if complete else "incomplete",
+        "metric": "test_accuracy", "planned_comparisons": planned,
+        "estimate_only": estimates,
+        "H4b_supported": None if None in h4b else all(h4b),
+        "validation_accuracy": {str(k): v for k, v in scores.items()},
+        "validation_accuracy_logistic":
+            {str(k): v["validation_accuracy"] for k, v in candidates.items()},
+        "logistic_candidates": {str(k): v for k, v in candidates.items()},
+        "selected": {"mu": mu_star, "C": C_star}}
     stacked = {m: np.stack(p) for m, p in predictions.items()}
-    return rows, curves, analysis, stacked
+    stacked.update({f"{m}_seeds": np.array(s) for m, s in prediction_seeds.items()
+                    if m.startswith("nlms")})
+    return rows, curves, analysis, stacked, split
 
 
 def environment() -> dict:
@@ -274,6 +382,21 @@ def _write_csv(path: Path, rows: list):
         writer.writerows(rows)
 
 
+def _json_safe(value):
+    """Write non-finite numbers as strings so that every file is strict JSON."""
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    return value
+
+
+def _write_json(path: Path, content):
+    path.write_text(json.dumps(_json_safe(content), indent=2, allow_nan=False))
+
+
 def _synthetic(name: str):
     """Small random stand-ins so that smoke runs never touch real test data."""
     rng = np.random.default_rng(0)
@@ -289,12 +412,15 @@ SMOKE = {"seeds": [0, 1], "epochs": 2, "gd_iterations": 100, "mu_grid": [1.0, 0.
          "C_grid": [1.0], "bootstrap_resamples": 200}
 
 
-def run(config_paths, out_dir, data_dir="data", smoke=False):
-    """Run the configured experiments and write the result files."""
+def run(config_paths, out_dir, data_dir="data", smoke=False) -> bool:
+    """Run the experiments and write the result files.
+
+    Returns False when a planned analysis could not be performed.
+    """
     out = Path(out_dir)
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise FileExistsError(f"{out} is not an empty directory")
     out.mkdir(parents=True, exist_ok=True)
-    if any(p.is_file() for p in out.iterdir()):
-        raise FileExistsError(f"{out} already holds files; choose an empty directory")
     seeds, curves, analysis, configs, splits = [], [], {}, {}, {}
     with threadpool_limits(1):
         for path in config_paths:
@@ -305,22 +431,30 @@ def run(config_paths, out_dir, data_dir="data", smoke=False):
             configs[name] = cfg
             if name == "diabetes":
                 data = _synthetic(name) if smoke else ds.load_diabetes_raw()
-                r, c, analysis[name], splits = run_diabetes(cfg, *data)
+                r, c, analysis[name], splits[name] = run_diabetes(cfg, *data)
             else:
                 data = _synthetic(name) if smoke else ds.load_mnist(data_dir)
-                r, c, analysis[name], predictions = run_mnist(cfg, *data)
+                r, c, analysis[name], predictions, splits[name] = run_mnist(cfg, *data)
                 np.savez_compressed(out / "mnist_predictions.npz", labels=data[3],
                                     **predictions)
             seeds += r
             curves += c
 
-    summary = {"smoke": smoke, "datasets": {}}
+    complete = all(a["status"] == "complete" for a in analysis.values())
+    summary = {"smoke": smoke,
+               "analysis_status": {n: a["status"] for n, a in analysis.items()},
+               "datasets": {}}
     for name in configs:
         mine = [r for r in seeds if r["dataset"] == name]
         summary["datasets"][name] = {}
         for method in dict.fromkeys(r["method"] for r in mine):
             runs = [r for r in mine if r["method"] == method]
-            entry = {"failures": sum(r["status"].startswith("failed") for r in runs)}
+            failed = [r["seed"] for r in runs if r["status"].startswith("failed")]
+            entry = {"runs": len(runs), "failures": len(failed), "failed_seeds": failed}
+            if failed and method != "proportional":  # B alone is described as it is
+                entry["status"] = "incomplete: no statistics on a reduced sample"
+                summary["datasets"][name][method] = entry
+                continue
             for key in ("test_mse", "test_rmse", "test_r2", "test_accuracy",
                         "test_error", "train_mse", "fit_seconds"):
                 values = [r[key] for r in runs if r.get(key) is not None]
@@ -335,7 +469,8 @@ def run(config_paths, out_dir, data_dir="data", smoke=False):
                               ("experiment_config.json", configs),
                               ("splits.json", splits),
                               ("environment.json", environment())):
-        (out / filename).write_text(json.dumps(content, indent=2))
+        _write_json(out / filename, content)
     digests = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                for p in sorted(out.iterdir()) if p.is_file() and p.name != "manifest.json"}
-    (out / "manifest.json").write_text(json.dumps(digests, indent=2))
+    _write_json(out / "manifest.json", digests)
+    return complete

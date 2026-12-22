@@ -17,7 +17,7 @@ pip install -e ".[dev]"
 pytest                                                        # no MNIST download needed
 python scripts/run_experiments.py --smoke --out results/smoke configs/*.json   # synthetic data
 python scripts/benchmark_mnist.py data                        # timing only
-python scripts/run_experiments.py --out results configs/*.json   # full experiment
+python scripts/run_experiments.py --out results/full configs/*.json   # full experiment
 ```
 MNIST is downloaded from the `fgnt/mnist` GitHub mirror on first use and checked against pinned SHA-256 values.
 
