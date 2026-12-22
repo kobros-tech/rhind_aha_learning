@@ -1,7 +1,21 @@
-# Results analysis (M5, under review)
+# Results analysis (M5)
 
 ## Source
-GitHub Actions run of commit `3b6fd345e47f8af4b4710ca0c71042988727ef00`, clean tree, Python 3.12.16, NumPy 2.5.4, SciPy 1.18.1, scikit-learn 1.9.1, one BLAS thread. Artifact `rhind-experiment-results.zip`, SHA-256 `d0103ba1a64565eaf2378216127bccc717f2b6c719cf0411d788719919c9d7cf`. It passes `scripts/verify_results.py`; no run failed. **Reproducibility by an independent second run has not yet been shown.** The artifact expires from GitHub after 90 days and should be archived.
+GitHub Actions run of commit `3b6fd345e47f8af4b4710ca0c71042988727ef00`, clean tree, Python 3.12.16, NumPy 2.5.4, SciPy 1.18.1, scikit-learn 1.9.1, one BLAS thread. Artifact `rhind-experiment-results.zip`, SHA-256 `d0103ba1a64565eaf2378216127bccc717f2b6c719cf0411d788719919c9d7cf`. It passes `scripts/verify_results.py`; no run failed. A second run is compared below. The artifacts expire from GitHub after 90 days and should be archived.
+
+## Reproducibility across two runs
+| | Run 1 | Run 2 |
+|---|---|---|
+| Commit | `3b6fd34` | `d2be966` |
+| CPU | AMD EPYC 9V74 | Intel Xeon 6975P-C |
+| Artifact SHA-256 | `d0103ba1…19c9d7cf` | `c14c765a…606155a3b` |
+
+The commits differ only in the README, one document, the verifier and its tests. Experiment code, configurations and the lock file are identical.
+
+- **Agreed:** every Diabetes result; all OLS and NLMS test predictions on MNIST (MNIST NLMS training MSE differs by at most about 4×10⁻¹⁶, relative).
+- **Differed:** logistic regression. 15 of 10,000 test predictions; same test accuracy (92.62%); 248 against 258 final iterations; validation accuracy at C=1 92.14% against 92.12%; interval bounds involving it moved in the fourth decimal of the accuracy fraction. No planned decision changed.
+- `verify_results.py --compare` therefore reports **FAILED**, for these differences and for the commit ID. The tolerance was not loosened.
+- **Cause not investigated.** Floating-point differences between processor types affecting L-BFGS is a plausible hypothesis, not a finding.
 
 ## Diabetes (10 splits of 353/89)
 | Method | Test MSE, mean (SD) | Test R², mean |
@@ -60,7 +74,7 @@ Tuning is extra: about 1.8 s per Diabetes split, and about 45 s (NLMS) and 43 s 
 These results support a limited statement: in a normalised linear update, false position can be read as setting the step length along a direction chosen on other grounds, and on these two datasets taking the full step was much worse than taking a relaxed one. The update is Kaczmarz / NLMS, which is long established. Nothing here shows a new algorithm, an advantage over established methods, or a historical link between the papyrus and those methods.
 
 ## Open before submission
-1. Second run of the same commit, compared with `--compare`.
+1. Archive both artifacts (for example, Zenodo).
 2. Historical sources not read directly (Peet; Imhausen).
-3. MDLI author guidelines.
-4. Figure labels and captions (M6).
+3. Venue choice and its author and AI-use rules (`venue_assessment.md`).
+4. Author name in the manuscript, `LICENSE` and `CITATION.cff`.

@@ -1,0 +1,237 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,graphicx,url}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{proposition}{Proposition}
+\input{generated/numbers}
+\newcommand{\T}{^{\mathsf T}}
+\title{False Position Fixes the Step, Not the Direction:\\
+A Mathematical Connection Between the Rhind Papyrus, Kaczmarz, and NLMS}
+\author{[Author name and affiliation]}
+\date{Draft, December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Several problems in the Rhind Mathematical Papyrus are solved by assuming a value,
+computing what it produces, and rescaling it. We ask which part of a modern linear
+learning rule this arithmetic can account for. Rescaling a whole parameter vector
+cannot learn a direction: after any sequence of examples it retains only the initial
+direction and the last example. If instead a correction direction is chosen and the
+rescaling is applied to the unknown \emph{amount} of correction, one obtains its step
+length. With the input vector as direction, this is the Kaczmarz method, or
+normalized least mean squares (NLMS) with unit step. Choosing the direction is a
+modern addition. On the Diabetes and MNIST datasets, the full step was far worse than
+a relaxed step tuned on training data: on Diabetes its mean squared error was
+\dRatio{} times that of ordinary least squares, and on MNIST its accuracy was
+\mFull\% against \mTuned\%. We claim no new algorithm and no historical influence of
+the papyrus on later methods.
+\end{abstract}
+
+\section{Introduction}
+``Guess, compare, correct'' describes both an ancient calculating technique and much of
+online learning. The resemblance is attractive and easy to overstate. We separate three
+things: the arithmetic found in the papyrus, its restatement in modern notation, and the
+additions needed for several unknowns and noisy observations.
+
+The paper offers: (i) a cautious account of which Rhind problems use false position;
+(ii) an elementary argument that proportional correction of a vector cannot learn a
+direction; (iii) a reading of the step length of Kaczmarz/NLMS as false position applied
+to the correction; and (iv) a small reproducible study of what the unrelaxed step costs.
+The algorithms and their theory are long established. The intended contribution is
+expository.
+
+\section{Historical background}
+The Rhind Mathematical Papyrus is British Museum EA10057--8. Its scribe, Ahmose, states
+that he copied an older text from the time of Amenemhat III
+\citep[vol.~I, p.~1]{chace1927}. The British Museum dates the copy to about 1550 BC
+\citep{bm10057}; \citet[p.~1]{chace1927} give about 1650 BC.
+
+The ``quantity'' (\emph{aha}) problems do not all use one method. Following
+\citet[pp.~11, 25--26]{chace1927}, Problems 24--27 are solved by false position, whereas
+Problems 30--34 are solved by direct division. \citet{imhausen2003} analyses these texts
+as step-by-step algorithms and cautions against reading them as modern equations; we
+rely on the summaries of \citet[pp.~75--76]{robson2004} and
+\citet[pp.~279--280]{miatello2008}, and have not consulted her book directly. An assumed
+value is never labelled ``false'' in the texts. Problems 28--29 are disputed: Chace's
+assumed value there is a reconstruction, and \citet[ch.~16]{gillings1972} reads them as
+``think of a number'' demonstrations. We do not use them as evidence.
+
+\paragraph{Problem 24.} A quantity and its seventh make 19. The scribe assumes 7, which
+with its seventh makes 8. Since 19 is $2+\frac14+\frac18$ times 8, the quantity is that
+multiple of 7, namely $16+\frac12+\frac18$.
+
+\section{The scalar procedure}
+In modern notation, to solve $f(x)=y$, take $x_0\ne0$ with $f(x_0)\ne0$ and set
+$x_1=x_0\,y/f(x_0)$. If $f(x)=ax$ with $a\neq0$, then $x_1=y/a$ exactly. If $f(x)=ax+c$,
+direct computation gives
+\[
+ f(x_1)-y=c\,\bigl(f(x_0)-y\bigr)/f(x_0),
+\]
+so the result is exact only if $c=0$ or the guess was already correct. Two-guess
+(``double'') false position handles the affine case, but it is a later method and is not
+attributed here to the papyrus.
+
+\section{Several unknowns}
+Let $z=(x,1)\in\mathbb R^{d+1}$, $\theta=(w,b)$, prediction $\theta\T z$ and residual
+$r=y-\theta\T z$.
+
+\subsection{Rescaling the whole vector}
+The most literal transfer is $\theta\leftarrow\theta\,y/(\theta\T z)$. It fits the
+current example, but:
+\begin{proposition}
+Let the rule be applied to $(z_1,y_1),\dots,(z_T,y_T)$ in turn from $\theta_0$, with all
+$y_t\ne0$ and $\theta_0\T z_t\ne0$. Then $\theta_T=\theta_0\,y_T/(\theta_0\T z_T)$.
+\end{proposition}
+\begin{proof}
+If $\theta_{t-1}=c\,\theta_0$ with $c\ne0$, then
+$\theta_t=c\,\theta_0\,y_t/(c\,\theta_0\T z_t)$ and $c$ cancels. Induction completes
+the proof.
+\end{proof}
+Earlier examples are erased, and repeating the data does not help.
+
+\subsection{False position on the correction}
+Choose a direction $v$ with $v\T z\ne0$ and regard the amount $\alpha$ in
+$\theta+\alpha v$ as the unknown. The change in prediction is $(v\T z)\,\alpha$, a direct
+proportion. A trial $\alpha_0$ produces a change $\Delta_0=\alpha_0 v\T z$, and rescaling
+gives $\alpha=\alpha_0\,r/\Delta_0=r/(v\T z)$. False position therefore determines the
+step length for \emph{any} admissible $v$; it does not determine $v$. Taking $v=\theta$
+recovers the rule of Proposition~1. Taking $v=z$, a choice justified by Euclidean
+geometry because it gives the smallest change that fits the example, yields
+\begin{equation}
+ \theta\leftarrow\theta+\mu\,\frac{y-\theta\T z}{\|z\|^2}\,z \label{eq:nlms}
+\end{equation}
+with $\mu=1$. This is the Kaczmarz projection \citep{kaczmarz1937}, also used in
+algebraic reconstruction \citep{gordon1970}. With $0<\mu<2$ it is normalized LMS
+\citep{nagumo1967}, and it has the form of Widrow and Hoff's $\alpha$-LMS
+\citep[p.~1424]{widrow1990}, which differs from the unnormalized $\mu$-LMS
+(p.~1429). At $\mu=1$ it also coincides with passive--aggressive regression with zero
+insensitivity and no cap \citep{crammer2006}. Relaxation, $\mu\ne1$, is a second modern
+addition: it gives up the exact fit that characterizes false position.
+
+\subsection{Many observations}
+For consistent systems, projections of this kind converge, with known rates under
+randomized sampling \citep{strohmer2009}. For noisy data no vector satisfies every
+equation, and the unrelaxed rule keeps refitting the latest example; under randomized
+sampling the error is bounded only up to a noise-dependent horizon \citep{needell2010}. For a fixed finite system, a
+fixed cyclic order and small constant $\mu$, the end-of-sweep limit tends, as
+$\mu\to0$, to a least-squares solution weighted by $1/\|z_i\|^2$, not to ordinary least
+squares \citep{censor1983}, as restated in \citep[Thm.~2.5]{censor2018}. Our experiments
+reshuffle each epoch and stop after a fixed number, so this result does not describe
+them.
+
+\section{Experimental method}
+The protocol, including hypotheses, was fixed in the repository before any test-set
+result was computed.
+
+\paragraph{Data.} The Diabetes data \citep{efron2004}, loaded unscaled through
+scikit-learn \citep{pedregosa2011}, have 442 rows and ten features. Each of ten seeds
+gives an 80/20 split (353/89), standardized with training statistics only. MNIST
+\citep{lecun1998} uses its standard 60,000/10,000 split with pixels divided by 255.
+
+\paragraph{Methods.} We compare \eqref{eq:nlms} at $\mu=1$ (``full step'') with a tuned
+$\mu\in\{1,.5,.2,.1,.05,.02,.01,.005\}$, both from $\theta=0$, with 50 epochs on
+Diabetes and 10 on MNIST. Baselines are minimum-norm ordinary least squares (OLS); on
+Diabetes, gradient descent (20,000 iterations) and the training mean; on MNIST,
+multinomial logistic regression with $C\in\{.01,.1,1\}$, on the 784 pixels with its own
+intercept. MNIST uses ten outputs with one-hot targets for NLMS and OLS. The
+proportional rule of Proposition~1 is run on Diabetes as a negative control. Diabetes
+$\mu$ is chosen by 5-fold cross-validation inside each training split; MNIST choices use
+one 50,000/10,000 split of the training set, after which models are refitted on all
+60,000 examples.
+
+\paragraph{Hypotheses and statistics.} H2: the full step has higher Diabetes MSE than
+OLS. H3: tuning $\mu$ lowers Diabetes MSE relative to $\mu=1$. H4a: on MNIST, if the
+selected $\mu<1$, the full step is less accurate than the tuned rule. H4b: both are less
+accurate than logistic regression. (The protocol's former H1 is Proposition~1 and was
+moved to correctness tests.) H2 and H3 use the corrected resampled $t$-test of
+\citet{nadeau2003}, with variance factor $1/10+89/353$ and Holm adjustment. H4 uses a
+paired bootstrap over test images of seed-averaged correctness, with Bonferroni-adjusted
+intervals. No equivalence claim is made.
+
+\section{Results}
+\begin{table}[ht]\centering\small
+\input{generated/diabetes}
+\caption{Diabetes test metrics, means over ten splits.}
+\end{table}
+\begin{table}[ht]\centering\small
+\resizebox{\linewidth}{!}{\input{generated/tests_diabetes}}
+\caption{Diabetes comparisons.}
+\end{table}
+
+On Diabetes, the full step did no better on average than predicting the training mean
+(MSE \dFull{} against \dMean). Tuned NLMS (\dTuned) was close to OLS (\dOls), but the
+interval for their difference includes zero and supports neither a difference nor
+equivalence. The proportional control had a median RMSE of \dPropRmse, against
+\dMeanRmse{} for the training mean, consistent with Proposition~1.
+
+\begin{table}[ht]\centering\small
+\input{generated/mnist}
+\caption{MNIST test accuracy. SD reflects sample order only.}
+\end{table}
+\begin{table}[ht]\centering\small
+\resizebox{\linewidth}{!}{\input{generated/tests_mnist}}
+\caption{MNIST comparisons.}
+\end{table}
+
+\begin{figure}[ht]\centering
+\includegraphics[width=\linewidth]{figures/convergence.pdf}
+\caption{Training behaviour: median over ten seeds, with the range shaded.}
+\end{figure}
+
+On MNIST the full step showed no clear improvement over ten epochs and depended strongly
+on sample order. The tuned rule ($\mu=\mMu$) was stable and close to OLS, which uses the
+same squared loss. Logistic regression was the most accurate.
+
+\section{Discussion}
+For the question posed here, the useful distinction is between direction and length.
+The papyrus arithmetic accounts for the length of a step along a line that has already
+been chosen. It solves a single proportion exactly; applied example after example to
+noisy data, that exactness means fitting each example's noise, and relaxing the step
+helped substantially on both datasets. This is consistent with the established theory of
+relaxed projection methods and is not a new finding about them.
+
+The logistic-regression advantage should not be attributed to any one cause: loss,
+optimizer, penalty and intercept treatment all differ. No computational advantage over
+OLS was shown. Measured times compare implementations, not algorithms.
+
+\section{Limitations}
+\begin{itemize}
+\item The selected $\mu$ was the smallest in the grid on MNIST and in \dEdge{} of ten
+Diabetes splits; $C=\mC$ was the largest tried. MNIST validation accuracy was nearly
+flat at the edge (\mValTen\% at $\mu=0.01$, \mValFive\% at $0.005$), which does not show
+optimality. The grids were not extended after test results were seen.
+\item The Diabetes test is approximate: ten overlapping splits of 442 rows.
+\item MNIST intervals reflect test-image sampling for one training set only.
+\item Two datasets and linear models only.
+\item Peet's edition and Imhausen's book were not consulted directly.
+\end{itemize}
+
+\section{Conclusion}
+False position can be read as fixing the step, not the direction, of a normalized linear
+update. That reading connects a historical calculation to Kaczmarz and NLMS
+mathematically, without any claim that they descend from it, and it makes plain which
+ingredients are modern.
+
+\section*{Reproducibility}
+Code, protocol, configurations, locked dependencies and verification scripts are at
+\url{https://github.com/kobros-tech/rhind_aha_learning}. All numbers here come from the
+run at commit \texttt{3b6fd34} (AMD processor). A second run at commit
+\texttt{d2be966}, whose experiment code, configurations and dependencies are identical,
+used an Intel processor. All Diabetes results agreed, as did every OLS and NLMS test
+prediction on MNIST. The logistic-regression baseline did not reproduce exactly: 15 of
+10,000 test predictions differed, although test accuracy was the same; L-BFGS stopped
+after 248 rather than 258 iterations, and validation accuracy at $C=1$ was 92.14\%
+rather than 92.12\%. No planned outcome changed. The cause was not investigated.
+
+\section*{Use of AI assistance}
+[To be confirmed by the author and adapted to the venue's policy.] An AI system (Claude,
+Anthropic) assisted substantially with literature search, derivations, code, analysis and
+drafting. The author is responsible for checking and for all content.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{document}

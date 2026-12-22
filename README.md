@@ -5,9 +5,9 @@
 The Egyptian procedure rescales a guess to solve a direct proportion. Applied along a chosen correction direction, the same arithmetic gives the step length of Kaczmarz / normalised LMS. Choosing the direction is a modern addition. This project claims **no new algorithm**, and neither Kaczmarz nor NLMS historically derived from the Egyptian method.
 
 ## Status
-**M2–M4 are complete. M5 (analysis) is under review.**
+**M2–M4 are complete. M5 (analysis and paper draft) is under review.**
 
-Results and their limits are in `docs/results_analysis.md`. An independent second run to confirm reproducibility is still outstanding.
+Results, their limits and a two-run reproducibility comparison are in `docs/results_analysis.md`: all methods under study reproduced; the logistic-regression baseline did not reproduce exactly across processor types.
 
 ## Use
 Results go to an empty directory.
@@ -36,8 +36,17 @@ python scripts/verify_results.py results/full
 To check reproducibility, download the artifacts of two runs of the same commit and compare them:
 `python scripts/verify_results.py first/results --compare second/results`
 
+## Manuscript
+`paper/manuscript.tex`. Its tables, figure and result numbers in the main text are generated from an unzipped artifact:
+
+```bash
+python paper/make_assets.py path/to/results
+cd paper && latexmk -pdf manuscript.tex
+```
+The reproducibility paragraph is written by hand from the two-run comparison.
+
 ## Layout
-`src/rhind_aha/` code · `tests/` · `configs/` · `scripts/` · `docs/` (history, mathematics, related work, protocol)
+`src/rhind_aha/` code · `tests/` · `configs/` · `scripts/` · `docs/` (history, mathematics, related work, protocol, results, venues) · `paper/`
 
 ## Publication
 First intended venue: *Mathematics of Data, Learning, and Intelligence* (https://mdlijournal.org/).

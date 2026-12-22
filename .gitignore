@@ -4,3 +4,11 @@ __pycache__/
 data/
 results/
 *.zip
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+paper/manuscript.pdf
