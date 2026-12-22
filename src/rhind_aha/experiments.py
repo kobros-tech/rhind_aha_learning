@@ -154,6 +154,9 @@ def run_diabetes(cfg: dict, X: np.ndarray, y: np.ndarray):
                 _, dt = _timed(lm.proportional_epoch, theta, Ztr, ytr,
                                order_rng.permutation(len(ytr)))
                 seconds += dt
+                with np.errstate(over="ignore", invalid="ignore"):
+                    curve("proportional")(len(_losses(curves, "proportional", seed)) + 1,
+                                          theta)
         except lm.ProportionalFailure as error:
             status, theta = f"failed: {error}", None
         add("proportional", theta, seconds, status=status)

@@ -5,12 +5,12 @@
 The Egyptian procedure rescales a guess to solve a direct proportion. Applied along a chosen correction direction, the same arithmetic gives the step length of Kaczmarz / normalised LMS. Choosing the direction is a modern addition. This project claims **no new algorithm**, and neither Kaczmarz nor NLMS historically derived from the Egyptian method.
 
 ## Status
-**M2 (experimental protocol) is frozen. M3 (implementation and tests) is submitted for review.**
+**M2 (protocol) is frozen and M3 (implementation) accepted. M4 (automation and experiments) is in progress.**
 
-M4 (full experiments, GitHub Actions, figures, output verification) has not started. **There are no results.**
+**There are no results yet.**
 
 ## Use
-Do not run the full experiment before M3 is accepted. Results go to an empty directory.
+Results go to an empty directory.
 
 ```bash
 pip install -e ".[dev]"
@@ -20,6 +20,21 @@ python scripts/benchmark_mnist.py data                        # timing only
 python scripts/run_experiments.py --out results/full configs/*.json   # full experiment
 ```
 MNIST is downloaded from the `fgnt/mnist` GitHub mirror on first use and checked against pinned SHA-256 values.
+
+## Reproducing the experiments
+CI (`.github/workflows/tests.yml`) runs the tests and a synthetic smoke run on every push and pull request.
+
+The full experiment is started by hand: **Actions → experiments → Run workflow**. It produces one artifact, `rhind-experiment-results`, kept for 90 days. To do the same locally with Python 3.12, from a clean commit:
+
+```bash
+pip install -r requirements-lock.txt && pip install --no-deps -e .
+python scripts/run_experiments.py --out results/full configs/diabetes.json configs/mnist.json
+python scripts/summarize_results.py results/full
+python scripts/verify_results.py results/full
+```
+
+To check reproducibility, download the artifacts of two runs of the same commit and compare them:
+`python scripts/verify_results.py first/results --compare second/results`
 
 ## Layout
 `src/rhind_aha/` code · `tests/` · `configs/` · `scripts/` · `docs/` (history, mathematics, related work, protocol)

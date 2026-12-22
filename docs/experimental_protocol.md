@@ -107,3 +107,12 @@ H1 moved to tests; ridge replaced by OLS; equivalence criterion removed; McNemar
 Made before the repository held any results: the MNIST selection and retraining steps were spelled out (§4); H3 and H4 no longer require a strict improvement that the grid can rule out (§6); the meaning and limits of the corrected t-test were stated (§7); the gradient-descent recording schedule was corrected (§5); references to unit tests were removed. No algorithm, dataset, grid, seed, epoch count or baseline changed.
 
 Final targeted corrections, also before any results: the variance factor of the corrected t-test was separated from its surrogate correlation (§7); the logistic-regression intercept (§3) and the Diabetes inner CV (§4) were specified; the small-μ caveat was qualified (§3). These describe the intended procedure more exactly and change no algorithm, dataset, grid or hypothesis.
+
+**Addendum, 2026-12-22 (failure rules accepted with M3, before any full run).**
+- Non-finite parameters, training loss, predictions or metrics record a run as failed.
+- A CV or validation candidate that is not finite cannot be selected.
+- A planned comparison needing a failed seed is not computed; the analysis is marked incomplete. The Holm family stays at two, a missing test counting as p=1.
+- A method with a failed seed gets no summary statistics, except B, which is described over its successful runs with the failures counted.
+- A logistic candidate that reaches the iteration limit remains eligible; its status is recorded.
+
+B's training loss per epoch (§5) was added to the outputs in M4.
