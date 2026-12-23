@@ -50,8 +50,11 @@ The run identifiers are written by hand. `.github/workflows/paper.yml` compiles 
 
 ## Publication
 First intended venue: *Mathematics of Data, Learning, and Intelligence* (https://mdlijournal.org/).
-- **Author guidelines are not confirmed**: no template, length limit or AI-use policy was found. Check them before writing the paper.
+- **Formatting requirements are unconfirmed**: no template or length limit was found.
+- **AI-related condition**: MDLI's submission agreement warns that repeated out-of-scope or substandard submissions may lead to restrictions, with largely AI-generated manuscripts as one example. Whether this manuscript is eligible needs clarification from the editors; see `docs/mdli_submission.md`.
 - **Novelty risk:** the algorithms and their theory are established. The contribution is expository plus a small reproducible study, and rejection on that ground is a real possibility.
+
+Submission notes for this branch: `docs/mdli_submission.md`.
 
 ## Known limits
 Historical sources are only partly verified (see `docs/historical_background.md`). Ten overlapping splits of 442 rows give limited precision. One MNIST training set; linear models only.
