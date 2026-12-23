@@ -9,7 +9,7 @@
 \newcommand{\T}{^{\mathsf T}}
 \title{False Position Fixes the Step, Not the Direction:\\
 A Mathematical Connection Between the Rhind Papyrus, Kaczmarz, and NLMS}
-\author{[Author name and affiliation]}
+\author{Mohamed Moustafa Alkobrosli}
 \date{Draft, December 2026}
 
 \begin{document}
@@ -126,8 +126,11 @@ reshuffle each epoch and stop after a fixed number, so this result does not desc
 them.
 
 \section{Experimental method}
-The protocol, including hypotheses, was fixed in the repository before any test-set
-result was computed.
+The hypotheses and decision rules were committed to the repository (commit
+\texttt{11dc01d}) before the first recorded run of the full experiments. That order does
+not exclude computations outside the record. Earlier full runs had been seen before the
+run reported here; experiment code, configurations and dependencies did not change after
+the first of them.
 
 \paragraph{Data.} The Diabetes data \citep{efron2004}, loaded unscaled through
 scikit-learn \citep{pedregosa2011}, have 442 rows and ten features. Each of ten seeds
@@ -164,11 +167,13 @@ intervals. No equivalence claim is made.
 \caption{Diabetes comparisons.}
 \end{table}
 
-On Diabetes, the full step did no better on average than predicting the training mean
-(MSE \dFull{} against \dMean). Tuned NLMS (\dTuned) was close to OLS (\dOls), but the
+On Diabetes, the mean MSE of the full step was about that of predicting the training
+mean (\dFull{} against \dMean), although the full step was worse in only \dWorse{} of
+the ten splits; its error varied much more between splits. Tuned NLMS (\dTuned) was close to OLS (\dOls), but the
 interval for their difference includes zero and supports neither a difference nor
 equivalence. The proportional control had a median RMSE of \dPropRmse, against
-\dMeanRmse{} for the training mean, consistent with Proposition~1.
+\dMeanRmse{} for the training mean. Proposition~1 explains why it cannot accumulate
+information, but does not predict this value.
 
 \begin{table}[ht]\centering\small
 \input{generated/mnist}
@@ -181,7 +186,7 @@ equivalence. The proportional control had a median RMSE of \dPropRmse, against
 
 \begin{figure}[ht]\centering
 \includegraphics[width=\linewidth]{figures/convergence.pdf}
-\caption{Training behaviour: median over ten seeds, with the range shaded.}
+\caption{Training behaviour: median over ten seeds (for Diabetes, ten splits), with the range shaded.}
 \end{figure}
 
 On MNIST the full step showed no clear improvement over ten epochs and depended strongly
@@ -191,9 +196,10 @@ same squared loss. Logistic regression was the most accurate.
 \section{Discussion}
 For the question posed here, the useful distinction is between direction and length.
 The papyrus arithmetic accounts for the length of a step along a line that has already
-been chosen. It solves a single proportion exactly; applied example after example to
-noisy data, that exactness means fitting each example's noise, and relaxing the step
-helped substantially on both datasets. This is consistent with the established theory of
+been chosen. It solves a single proportion exactly. Applied example after example to noisy data, an
+exact step also fits each example's noise; this is the theoretical explanation for what
+we observed, which our experiments did not isolate. Relaxing the step helped
+substantially on both datasets. This is consistent with the established theory of
 relaxed projection methods and is not a new finding about them.
 
 The logistic-regression advantage should not be attributed to any one cause: loss,
@@ -205,10 +211,14 @@ OLS was shown. Measured times compare implementations, not algorithms.
 \item The selected $\mu$ was the smallest in the grid on MNIST and in \dEdge{} of ten
 Diabetes splits; $C=\mC$ was the largest tried. MNIST validation accuracy was nearly
 flat at the edge (\mValTen\% at $\mu=0.01$, \mValFive\% at $0.005$), which does not show
-optimality. The grids were not extended after test results were seen.
+optimality. On Diabetes the cross-validation errors at $\mu=0.005$ and $0.01$ differed by at
+most \dCvGap\% in any split. The grids were not extended after test results were seen.
 \item The Diabetes test is approximate: ten overlapping splits of 442 rows.
 \item MNIST intervals reflect test-image sampling for one training set only.
 \item Two datasets and linear models only.
+\item The results come from a single run and are not independent evidence of
+reproducibility. Logistic-regression predictions have been observed to vary slightly
+between runs on different hardware.
 \item Peet's edition and Imhausen's book were not consulted, and Gillings only in
 excerpts. Several original algorithm papers are cited from bibliographic records or later
 restatements without having been read.
@@ -220,23 +230,20 @@ update. That reading connects a historical calculation to Kaczmarz and NLMS
 mathematically, without any claim that they descend from it, and it makes plain which
 ingredients are modern.
 
-\section*{Reproducibility}
+\section*{Code and data availability}
 Code, protocol, configurations, locked dependencies and verification scripts are at
-\url{https://github.com/kobros-tech/rhind_aha_learning}. All numbers here come from the
-run at commit \texttt{3b6fd34} (AMD processor). A second run at commit
-\texttt{d2be966}, whose experiment code, configurations and dependencies are identical,
-used an Intel processor. All Diabetes results agreed, as did every OLS and NLMS test
-prediction on MNIST. The logistic-regression baseline did not reproduce exactly: 15 of
-10,000 test predictions differed, although test accuracy was the same; L-BFGS stopped
-after 248 rather than 258 iterations, and validation accuracy at $C=1$ was 92.14\%
-rather than 92.12\%. No planned outcome changed. Because the two runs differ in commit as well as
-processor, this is not a strict same-commit reproduction. The cause of the difference was
-not investigated.
+\url{https://github.com/kobros-tech/rhind_aha_learning}. All results reported here come
+from one GitHub Actions run (\texttt{experiments}, run 51323423847) of commit
+\texttt{6e76644}. The SHA-256 of its result archive is
+{\small\texttt{82f966fe3b83ed73b70051f2df25dfde\allowbreak 929c632bd8fee3c0d281be1d16d571bb}}.
 
 \section*{Use of AI assistance}
-[To be confirmed by the author and adapted to the venue's policy.] An AI system (Claude,
-Anthropic) assisted substantially with literature search, derivations, code, analysis and
-drafting. The author is responsible for checking and for all content.
+The author used two AI tools. Claude (Anthropic) carried out literature searches,
+proposed derivations, wrote the software and tests, analysed the experimental results and
+drafted the manuscript, under the author's direction. ChatGPT (OpenAI) was used to
+discuss and review the research plan, implementation, results and manuscript. The author
+evaluated the tools' suggestions, checked the mathematical arguments and experimental
+evidence, and takes full responsibility for the final manuscript and its conclusions.
 
 \bibliographystyle{plainnat}
 \bibliography{references}

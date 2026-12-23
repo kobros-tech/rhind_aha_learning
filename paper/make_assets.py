@@ -84,6 +84,11 @@ macros = {
     "dMean": f"{D['mean']['test_mse']['mean']:.0f}",
     "dTuned": f"{D['nlms_tuned']['test_mse']['mean']:.0f}",
     "dRatio": f"{D['nlms_mu1']['test_mse']['mean'] / D['ols']['test_mse']['mean']:.2f}",
+    "dWorse": str(sum(
+        float(a["test_mse"]) > float(b["test_mse"]) for a, b in zip(
+            *[[r for r in rows if r["dataset"] == "diabetes" and r["method"] == n]
+              for n in ("nlms_mu1", "mean")]))),
+    "dCvGap": f"{100 * max(abs(v['0.005'] / v['0.01'] - 1) for v in d['cv_scores'].values()):.1f}",
     "dPropRmse": f"{P['test_rmse']['median']:.0f}",
     "dMeanRmse": f"{D['mean']['test_rmse']['median']:.0f}",
     "dEdge": str(sum(v == 0.005 for v in tuned_mu)),

@@ -1,22 +1,9 @@
 # Results analysis (M5)
 
 ## Source
-GitHub Actions run of commit `3b6fd345e47f8af4b4710ca0c71042988727ef00`, clean tree, Python 3.12.16, NumPy 2.5.4, SciPy 1.18.1, scikit-learn 1.9.1, one BLAS thread. Artifact `rhind-experiment-results.zip`, SHA-256 `d0103ba1a64565eaf2378216127bccc717f2b6c719cf0411d788719919c9d7cf`. It passes `scripts/verify_results.py`; no run failed. A second run is compared below. The artifacts expire from GitHub after 90 days and should be archived.
+The primary run is GitHub Actions `experiments` run 51323423847 of commit `6e7664449abf9c18f8c7a8240ceed9c98d4ef57f`: clean tree, Python 3.12.16, NumPy 2.5.4, SciPy 1.18.1, scikit-learn 1.9.1, AMD EPYC 9V74. Archive SHA-256 `82f966fe3b83ed73b70051f2df25dfde929c632bd8fee3c0d281be1d16d571bb`. The artifact expires after 90 days and should be archived.
 
-## Reproducibility across two runs
-| | Run 1 | Run 2 |
-|---|---|---|
-| Commit | `3b6fd34` | `d2be966` |
-| CPU | AMD EPYC 9V74 | Intel Xeon 6975P-C |
-| Artifact SHA-256 | `d0103ba1…19c9d7cf` | `c14c765a…606155a3b` |
-
-The commits differ only in the README, one document, the verifier and its tests. Experiment code, configurations and the lock file are identical.
-
-- **Agreed:** every Diabetes result; all OLS and NLMS test predictions on MNIST (MNIST NLMS training MSE differs by at most about 4×10⁻¹⁶, relative).
-- **Differed:** logistic regression. 15 of 10,000 test predictions; same test accuracy (92.62%); 248 against 258 final iterations; validation accuracy at C=1 92.14% against 92.12%; interval bounds involving it moved in the fourth decimal of the accuracy fraction. No planned decision changed.
-- `verify_results.py --compare` therefore reports **FAILED**, for these differences and for the commit ID. The tolerance was not loosened.
-- **Not a strict reproduction.** The runs differ in commit as well as processor. A second run of `3b6fd34` is still needed.
-- **Cause not investigated.** Floating-point differences between processor types affecting L-BFGS is a plausible hypothesis, not a finding.
+One run is not independent evidence of reproducibility. Earlier runs on other hardware showed small differences in logistic-regression predictions.
 
 ## Diabetes (10 splits of 353/89)
 | Method | Test MSE, mean (SD) | Test R², mean |
@@ -51,7 +38,7 @@ The commits differ only in the README, one document, the verifier and its tests.
 | Tuned − OLS | −0.18 | 95%: [−0.55, 0.17] | estimate only; inconclusive |
 
 ## What worked and what failed
-- **The full step performed poorly.** On Diabetes its mean error was about twice that of OLS and no better than predicting the training mean. On MNIST its training accuracy showed no clear improvement over 10 epochs and varied widely between sample orders (`convergence.png`).
+- **The full step performed poorly.** On Diabetes its mean error was about twice that of OLS. Its mean was about that of predicting the training mean, though it was worse than that predictor in only 4 of 10 splits. On MNIST its training accuracy showed no clear improvement over 10 epochs and varied widely between sample orders (`convergence.png`).
 - **Relaxation removed most of that gap.** Tuned NLMS came close to OLS on both datasets. This is not evidence of equivalence.
 - **Proportional scaling failed, as the theory predicts.** Its median training MSE did not improve with more epochs (46,000 after 1, 75,000 after 50; a descriptive observation). This control illustrates the proven property; it is not a discovery.
 
@@ -75,8 +62,6 @@ Tuning is extra: about 1.8 s per Diabetes split, and about 45 s (NLMS) and 43 s 
 These results support a limited statement: in a normalised linear update, false position can be read as setting the step length along a direction chosen on other grounds, and on these two datasets taking the full step was much worse than taking a relaxed one. The update is Kaczmarz / NLMS, which is long established. Nothing here shows a new algorithm, an advantage over established methods, or a historical link between the papyrus and those methods.
 
 ## Open before submission
-1. Same-commit comparison: a second run of `3b6fd34`.
-2. Archive both artifacts (for example, Zenodo).
-3. Historical sources not read directly (Peet; Imhausen).
-4. Venue choice and its author and AI-use rules (`venue_assessment.md`).
-5. Author name in the manuscript, `LICENSE` and `CITATION.cff`.
+1. Archive the primary run's artifact (for example, Zenodo).
+2. Historical sources not read directly (Peet; Imhausen).
+3. Venue choice and its author and AI-use rules (`venue_assessment.md`).
