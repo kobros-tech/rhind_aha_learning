@@ -52,11 +52,13 @@ that he copied an older text from the time of Amenemhat III
 
 The ``quantity'' (\emph{aha}) problems do not all use one method. Following
 \citet[pp.~11, 25--26]{chace1927}, Problems 24--27 are solved by false position, whereas
-Problems 30--34 are solved by direct division. \citet{imhausen2003} analyses these texts
-as step-by-step algorithms and cautions against reading them as modern equations; we
-rely on the summaries of \citet[pp.~75--76]{robson2004} and
-\citet[pp.~279--280]{miatello2008}, and have not consulted her book directly. An assumed
-value is never labelled ``false'' in the texts. Problems 28--29 are disputed: Chace's
+Problems 30--34 are solved by direct division. We have not consulted Imhausen's study of
+these texts \citep{imhausen2003} and know it only through later accounts.
+\citet[pp.~75--76]{robson2004} reports that Imhausen sorts the \emph{aha} problems into
+three algorithmic groups, only one of which uses false position, and
+\citet[p.~279]{miatello2008} summarizes her warning against reading them as modern
+equations. \citet[p.~76]{robson2004} also reports that the assumed value is never
+explicitly called false. Problems 28--29 are disputed: Chace's
 assumed value there is a reconstruction, and \citet[ch.~16]{gillings1972} reads them as
 ``think of a number'' demonstrations. We do not use them as evidence.
 
@@ -207,7 +209,9 @@ optimality. The grids were not extended after test results were seen.
 \item The Diabetes test is approximate: ten overlapping splits of 442 rows.
 \item MNIST intervals reflect test-image sampling for one training set only.
 \item Two datasets and linear models only.
-\item Peet's edition and Imhausen's book were not consulted directly.
+\item Peet's edition and Imhausen's book were not consulted, and Gillings only in
+excerpts. Several original algorithm papers are cited from bibliographic records or later
+restatements without having been read.
 \end{itemize}
 
 \section{Conclusion}
@@ -225,7 +229,9 @@ used an Intel processor. All Diabetes results agreed, as did every OLS and NLMS 
 prediction on MNIST. The logistic-regression baseline did not reproduce exactly: 15 of
 10,000 test predictions differed, although test accuracy was the same; L-BFGS stopped
 after 248 rather than 258 iterations, and validation accuracy at $C=1$ was 92.14\%
-rather than 92.12\%. No planned outcome changed. The cause was not investigated.
+rather than 92.12\%. No planned outcome changed. Because the two runs differ in commit as well as
+processor, this is not a strict same-commit reproduction. The cause of the difference was
+not investigated.
 
 \section*{Use of AI assistance}
 [To be confirmed by the author and adapted to the venue's policy.] An AI system (Claude,

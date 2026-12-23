@@ -7,7 +7,7 @@ The Egyptian procedure rescales a guess to solve a direct proportion. Applied al
 ## Status
 **M2–M4 are complete. M5 (analysis and paper draft) is under review.**
 
-Results, their limits and a two-run reproducibility comparison are in `docs/results_analysis.md`: all methods under study reproduced; the logistic-regression baseline did not reproduce exactly across processor types.
+Results and their limits are in `docs/results_analysis.md`. Across two runs, all Diabetes results and all MNIST OLS and NLMS test predictions agreed; logistic regression showed small numerical differences. The runs used different commits (with identical experiment code) and different processors, so a same-commit comparison is still outstanding.
 
 ## Use
 Results go to an empty directory.
@@ -43,7 +43,7 @@ To check reproducibility, download the artifacts of two runs of the same commit 
 python paper/make_assets.py path/to/results
 cd paper && latexmk -pdf manuscript.tex
 ```
-The reproducibility paragraph is written by hand from the two-run comparison.
+The reproducibility paragraph is written by hand from the two-run comparison. `.github/workflows/paper.yml` compiles the committed manuscript; it does not regenerate the numbers, which needs an artifact.
 
 ## Layout
 `src/rhind_aha/` code · `tests/` · `configs/` · `scripts/` · `docs/` (history, mathematics, related work, protocol, results, venues) · `paper/`

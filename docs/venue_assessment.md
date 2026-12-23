@@ -10,10 +10,13 @@ The contribution is expository: a historically careful reading of one ingredient
 | DMLR (uses OpenReview) | Data-centric ML research. https://data.mlr.press/acceptance-criteria | Poor | Out of scope |
 | MAA Convergence | History of mathematics for classroom use. https://maa.org/refereeing-for-maa-convergence/ | Possible after rewriting for teachers | Current draft is not a teaching article |
 
+**Provisional** until the chosen venue's current author instructions and AI-use policy have been read.
+
 **Recommendation.** Prepare for the Journal of Humanistic Mathematics or keep MDLI as agreed, depending on whether the intended readers are interested mainly in the history or in the learning rule. Choose TMLR only if the author is prepared to argue why ML readers should care. Read the chosen venue's current instructions, including its AI-use policy, before submitting. No venue's acceptance can be assumed.
 
 ## Before submission
 - The author reads, checks and rewrites the manuscript as their own work, and discloses AI assistance as the venue requires.
 - A historian of Egyptian mathematics reads the historical section if possible.
 - Anonymize the manuscript and repository link if review is double blind.
+- Read the original papers the manuscript cites but that have only been checked bibliographically.
 - Submit to one journal at a time.

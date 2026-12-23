@@ -15,6 +15,7 @@ The commits differ only in the README, one document, the verifier and its tests.
 - **Agreed:** every Diabetes result; all OLS and NLMS test predictions on MNIST (MNIST NLMS training MSE differs by at most about 4×10⁻¹⁶, relative).
 - **Differed:** logistic regression. 15 of 10,000 test predictions; same test accuracy (92.62%); 248 against 258 final iterations; validation accuracy at C=1 92.14% against 92.12%; interval bounds involving it moved in the fourth decimal of the accuracy fraction. No planned decision changed.
 - `verify_results.py --compare` therefore reports **FAILED**, for these differences and for the commit ID. The tolerance was not loosened.
+- **Not a strict reproduction.** The runs differ in commit as well as processor. A second run of `3b6fd34` is still needed.
 - **Cause not investigated.** Floating-point differences between processor types affecting L-BFGS is a plausible hypothesis, not a finding.
 
 ## Diabetes (10 splits of 353/89)
@@ -74,7 +75,8 @@ Tuning is extra: about 1.8 s per Diabetes split, and about 45 s (NLMS) and 43 s 
 These results support a limited statement: in a normalised linear update, false position can be read as setting the step length along a direction chosen on other grounds, and on these two datasets taking the full step was much worse than taking a relaxed one. The update is Kaczmarz / NLMS, which is long established. Nothing here shows a new algorithm, an advantage over established methods, or a historical link between the papyrus and those methods.
 
 ## Open before submission
-1. Archive both artifacts (for example, Zenodo).
-2. Historical sources not read directly (Peet; Imhausen).
-3. Venue choice and its author and AI-use rules (`venue_assessment.md`).
-4. Author name in the manuscript, `LICENSE` and `CITATION.cff`.
+1. Same-commit comparison: a second run of `3b6fd34`.
+2. Archive both artifacts (for example, Zenodo).
+3. Historical sources not read directly (Peet; Imhausen).
+4. Venue choice and its author and AI-use rules (`venue_assessment.md`).
+5. Author name in the manuscript, `LICENSE` and `CITATION.cff`.
