@@ -3,6 +3,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,graphicx,url}
 \usepackage[numbers,sort&compress]{natbib}
+\usepackage{placeins}
 \usepackage[hidelinks]{hyperref}
 \newtheorem{proposition}{Proposition}
 \input{generated/numbers}
@@ -10,7 +11,7 @@
 \title{False Position Fixes the Step, Not the Direction:\\
 A Mathematical Connection Between the Rhind Papyrus, Kaczmarz, and NLMS}
 \author{Mohamed Moustafa Alkobrosli}
-\date{Draft, December 2026}
+\date{December 2026}
 
 \begin{document}
 \maketitle
@@ -158,12 +159,12 @@ paired bootstrap over test images of seed-averaged correctness, with Bonferroni-
 intervals. No equivalence claim is made.
 
 \section{Results}
-\begin{table}[ht]\centering\small
+\begin{table}[!htbp]\centering\small
 \input{generated/diabetes}
 \caption{Diabetes test metrics, means over ten splits.}
 \end{table}
-\begin{table}[ht]\centering\small
-\resizebox{\linewidth}{!}{\input{generated/tests_diabetes}}
+\begin{table}[!htbp]\centering\small
+\input{generated/tests_diabetes}
 \caption{Diabetes comparisons.}
 \end{table}
 
@@ -175,16 +176,16 @@ equivalence. The proportional control had a median RMSE of \dPropRmse, against
 \dMeanRmse{} for the training mean. Proposition~1 explains why it cannot accumulate
 information, but does not predict this value.
 
-\begin{table}[ht]\centering\small
+\begin{table}[!htbp]\centering\small
 \input{generated/mnist}
 \caption{MNIST test accuracy. SD reflects sample order only.}
 \end{table}
-\begin{table}[ht]\centering\small
-\resizebox{\linewidth}{!}{\input{generated/tests_mnist}}
+\begin{table}[!htbp]\centering\small
+\input{generated/tests_mnist}
 \caption{MNIST comparisons.}
 \end{table}
 
-\begin{figure}[ht]\centering
+\begin{figure}[!htbp]\centering
 \includegraphics[width=\linewidth]{figures/convergence.pdf}
 \caption{Training behaviour: median over ten seeds (for Diabetes, ten splits), with the range shaded.}
 \end{figure}
@@ -193,6 +194,7 @@ On MNIST the full step showed no clear improvement over ten epochs and depended 
 on sample order. The tuned rule ($\mu=\mMu$) was stable and close to OLS, which uses the
 same squared loss. Logistic regression was the most accurate.
 
+\FloatBarrier
 \section{Discussion}
 For the question posed here, the useful distinction is between direction and length.
 The papyrus arithmetic accounts for the length of a step along a line that has already

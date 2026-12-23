@@ -5,7 +5,7 @@ The contribution is expository: a historically careful reading of one ingredient
 | Venue | What was found | Fit | Main risk |
 |---|---|---|---|
 | Journal of Humanistic Mathematics | Scope includes historical, cultural and pedagogical aspects of mathematics. https://scholarship.claremont.edu/jhm/aimsandscope.html | **Best intellectual fit** | Experiments must be explained for a general mathematical reader |
-| Mathematics of Data, Learning, and Intelligence | First intended venue; mathematics with data science and ML | In scope | Novelty; author guidelines and AI policy still not found |
+| Mathematics of Data, Learning, and Intelligence | First intended venue; mathematics with data science and ML | In scope | Novelty; formatting rules unconfirmed; AI-related condition needs editor clarification (`mdli_submission.md`) |
 | TMLR (uses OpenReview) | Criteria are supported claims and interest to some readers; novelty of method is not required. Double blind. https://jmlr.org/tmlr/acceptance-criteria.html | Possible | Reviewers may see textbook behaviour; its editors report desk rejections for unclear, AI-written submissions |
 | DMLR (uses OpenReview) | Data-centric ML research. https://data.mlr.press/acceptance-criteria | Poor | Out of scope |
 | MAA Convergence | History of mathematics for classroom use. https://maa.org/refereeing-for-maa-convergence/ | Possible after rewriting for teachers | Current draft is not a teaching article |
